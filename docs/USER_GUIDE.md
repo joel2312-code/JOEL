@@ -1,0 +1,130 @@
+# J.O.E.L. — your personal voice assistant
+
+## Starting and stopping
+- **Start:** double-click the **JOEL** icon on your Desktop or in the Start menu (or `run_joel.bat`).
+- **Stop:** close the HUD window, or say *"Joel, shut down"*.
+- **Troubleshooting:** `run_joel_debug.bat` starts him with a log window. The log is also saved in `joel.log`.
+
+## Three ways to talk to him
+1. **Say "Hey Joel"** followed by what you want: *"Hey Joel, what's the weather?"*
+   Speech recognition listens for "Hey Joel" (just "Joel" works too).
+2. **Click the arc reactor**, then just speak — no need to say "Joel".
+3. **Type** in the command box at the bottom of the HUD and press Enter.
+
+After he answers, you have a few seconds to reply **without saying "Joel"** (the reactor turns green).
+
+**Interrupt him any time** — just start talking and he stops and listens (or press **Esc** / click the reactor).
+
+**He learns your rhythm.** If you pause mid-sentence ("open my… book report") he waits for the rest and
+becomes more patient; if you speak in quick, complete sentences he replies faster. This is saved in
+`data\voice_profile.json` (delete it to start fresh).
+
+## Connect your accounts (once)
+Double-click **connect_accounts.bat** and follow the steps:
+- **Gmail** — needs a Google *app password* (https://myaccount.google.com/apppasswords, 2-Step Verification on)
+- **Outlook Calendar** — paste your calendar's private ICS link (Outlook › Settings › Calendar › Shared calendars › Publish)
+
+## Things to try
+| Say | What happens |
+|---|---|
+| "Joel, good morning" | Briefing: date, time, weather, calendar, unread email, reminders, battery |
+| "Joel, what's on my screen?" / "explain this error" / "help me with this question" | He looks at the window you're using |
+| "Joel, check my email" / "read the second one" / "any emails from Mum?" | Gmail |
+| "Joel, email Mr Khan saying I'll hand it in Monday" | He drafts it, reads it back, and only sends when you say yes |
+| "Joel, what's on my calendar today?" / "am I free tomorrow?" | Outlook Calendar — plus a heads-up 10 minutes before events |
+| "Joel, play Blinding Lights on Spotify" | Opens Spotify search (Free accounts can't auto-play specific songs) |
+| "Joel, what did we talk about yesterday?" | He remembers past conversations |
+| "Joel, what's the latest football news?" | Live answer from the web |
+| "Joel, what's the weather in London?" | Weather anywhere (your CITY by default) |
+| "Joel, remind me at 5 pm to call Mum" | Spoken reminder at 5 pm (also "tomorrow at 9", "in 20 minutes") |
+| "Joel, set a timer for 10 minutes for pasta" | Countdown shown in the HUD |
+| "Joel, what reminders do I have?" / "cancel the pasta timer" | Manage reminders and timers |
+| "Joel, remember that my favourite team is Arsenal" | He remembers it from now on |
+| "Joel, what do you remember about me?" / "forget my favourite team" | Manage his memory |
+| "Joel, open my book report" | Finds and opens files in Desktop, Documents, Downloads, OneDrive… |
+| "Joel, open my latest download" / "open my school folder" | Newest download / any folder |
+| "Joel, open Discord" | Any app in your Start menu |
+| "Joel, switch to Word" / "minimise Chrome" / "show the desktop" | Window control |
+| "Joel, new tab" / "close this tab" / "switch to the YouTube tab" | Browser tab control |
+| "Joel, play lofi on YouTube" / "pause" / "next song" | Music and video |
+| "Joel, turn it up" / "mute" / "set the volume to 30" | Volume |
+| "Joel, take a screenshot" | Saved to Pictures › Screenshots |
+| "Joel, type: see you at 7" | Types into the window you're using |
+| "Joel, lock my computer" / "how's my battery?" | System |
+| "Joel, run diagnostics" | Full system status report |
+| "Joel, learn my voice" / "learn Maya's voice" | Teaches him who's who — read 3 sentences after the beeps |
+| "Joel, who am I?" / "what voices do you know?" / "forget Maya's voice" | Voice recognition |
+| "Joel, summarise what I've selected" / "translate this" | Works on highlighted text in any app |
+| "Joel, what did I copy?" / "copy that" | Clipboard |
+| "Joel, focus for 25 minutes on maths" | Focus session; he tells you when to take a break |
+| "Joel, start a stopwatch" / "how long has it been?" / "stop the stopwatch" | Stopwatch |
+| "Joel, brightness to 40" / "make the screen brighter" | Laptop screen brightness |
+| "Joel, flip a coin" / "roll two dice" / "pick between pizza, sushi or tacos" | Fun |
+| "Joel, put the laptop to sleep" | He'll check with you first |
+| "Joel, what can you do?" | He'll tell you |
+
+## Even more
+| Say | What happens |
+|---|---|
+| "Hey Joel, study mode" / "good night" / "focus mode" | Routines: several actions at once |
+| "Hey Joel, create a routine called gaming mode: volume 70, open Discord, open Steam" | Make your own |
+| "Hey Joel, what do my science notes say about photosynthesis?" | Searches your own Word/PowerPoint/PDF/text files in Documents & Desktop |
+| "Hey Joel, translate to Spanish" | Live interpreter: speak either language, he says it in the other. "Stop translating" or Esc to end |
+| "Hey Joel, make it bold" / "next slide" / "undo that" | Keyboard shortcuts in whatever app you're using |
+| "Hey Joel, tidy up my downloads" / "undo the tidy-up" | Sorts Downloads into folders (asks first) |
+| "Hey Joel, turn off Bluetooth" / "turn on Wi-Fi" / "do not disturb" | Radios and notifications |
+| "Hey Joel, shut down the laptop" / "restart" / "cancel the shutdown" | Asks first; 1-minute countdown |
+| "Hey Joel, put football on Thursday at 5" | Opens Outlook with the event filled in — click Save |
+| "Hey Joel, save Mum's number 07700 900123" then "WhatsApp Mum I'll be late" | Reads it back, sends when you say yes |
+| "Hey Joel, what's the news?" | Headlines (also scrolling across the top of the HUD) |
+| "Hey Joel, change the theme to iron" (arc, iron, frost, matrix, stealth) | HUD colours |
+| "Hey Joel, mini mode" (or right-click the reactor) | Small always-on-top reactor; right-click again for full size |
+| "Hey Joel, back yourself up" / "restore from backup" | Backups go to Documents › JOEL Backups |
+| "Hey Joel, what's wrong with you?" / "why are you slow?" | He checks his own log and explains |
+
+**Quiet hours** (10 pm – 7 am): softer voice, no chimes, only important alerts.
+
+**Offline brain (optional):** install Ollama from https://ollama.com, then in a terminal run
+`ollama pull qwen2.5:3b` (about 2 GB). When the internet drops, JOEL switches to it automatically.
+
+## Customise him — open `config.py` in Notepad
+- `USER_TITLE` — "sir", "ma'am", "boss", or your name
+- `CITY` — your city for the weather
+- `PERSONALITY` — how he talks (currently casual and friendly)
+- `VOICE_LOCK` — `True` = he only responds to voices he's learned (needs "learn my voice" first)
+- `VOICE_MATCH_THRESHOLD` — raise (e.g. 0.55) if he mistakes others for you, lower (0.35) if he doesn't recognise you
+- `NEURAL_VOICE` — `en-GB-RyanNeural` (current), `en-GB-ThomasNeural`, `en-GB-SoniaNeural` (female)
+- `NEURAL_RATE` — speaking speed, e.g. `"-10%"` or `"+15%"`
+- `FOLLOW_UP_SECONDS` — reply-without-"Joel" window; set `0` in noisy rooms
+- `SOUND_EFFECTS` — chimes on/off
+- `BARGE_IN` / `BARGE_IN_SENSITIVITY` — interrupting by talking; raise the number (e.g. 3.5) if he stops for his own voice on laptop speakers, lower it (e.g. 1.8) if he doesn't notice you
+- `WAKE_ENGINE` — `"transcribe"` (default: say "Hey Joel" or just "Joel") or `"offline"` (old offline detector — its downloaded model only understands one built-in phrase, not "Hey Joel")
+- `WAKE_WORD_THRESHOLD` — raise to 0.65 if he wakes by mistake, lower to 0.35 if he misses you
+- `GROQ_SPEECH_MODEL` — `whisper-large-v3` (most accurate) or `whisper-large-v3-turbo` (slightly faster)
+- `THEME`, `NEWS_TICKER`, `QUIET_HOURS`, `STREAM_REPLIES`, `KNOWLEDGE_FOLDERS`
+- `WAKE_WORDS` — words he wakes up to
+
+Restart JOEL after changing settings.
+
+## Several API keys (automatic switching)
+Run `set_api_key.bat`, pick a provider and choose **A = add another key**. Add as many keys as you like, from any providers.
+When a key hits its limit (rate limit, daily quota, out of credit, or rejected), JOEL rests it and carries straight on with
+the next one, then goes back to your main brain once its limit resets. Settings are in `config.py`
+(`ROTATE_KEYS`, `BRAIN_ROTATION`, `BACKUP_MODELS`); rested keys are remembered in `data/key_status.json` (no keys stored there).
+
+## Other files
+- `set_api_key.bat` — choose which AI powers JOEL (Groq, OpenAI, Claude, Gemini, OpenRouter, Mistral, DeepSeek, xAI, Together, Cerebras, Ollama or any OpenAI-compatible server), paste its key and pick a model (this is also where you change the Groq key used for speech recognition, web search and screen vision)
+- `update_joel.bat` — installs any new parts after an upgrade
+- `add_to_startup_windows.bat` — start JOEL when you log in
+- `data\` — his memory, reminders, learned voices, sounds and icon
+
+## Troubleshooting
+| Problem | Fix |
+|---|---|
+| He doesn't hear you | Run `list_mics.py` and set `MIC_INDEX` in config.py; check Windows microphone privacy settings |
+| He reacts to background talk | Set `FOLLOW_UP_SECONDS = 0` |
+| He stops talking by himself | Raise `BARGE_IN_SENSITIVITY` to 3.5, or use headphones |
+| "... key rejected" | Run `set_api_key.bat` with a new key |
+| "Couldn't find a working model" | Set `BRAIN_MODEL` in config.py to a model name your provider lists |
+| "Free usage limit" | Wait a minute; Groq's free tier has per-minute limits |
+| Anything else | Run `run_joel_debug.bat` and screenshot the error |

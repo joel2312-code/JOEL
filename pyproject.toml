@@ -1,0 +1,12 @@
+# Tooling configuration only - JOEL is an application, not a pip-installable package.
+# Install its dependencies with:  pip install -r requirements.txt
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+extend-exclude = ["venv", ".venv", "data"]
+
+[tool.ruff.lint]
+# Deliberately conservative: real errors only (syntax errors, invalid constructs,
+# unused imports). Tighten this over time as the codebase is cleaned up.
+select = ["E9", "F63", "F7", "F401"]

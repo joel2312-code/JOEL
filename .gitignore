@@ -1,0 +1,32 @@
+# --- Secrets: API keys, Gmail app password, calendar link ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# --- JOEL's personal runtime data (memory, chats, contacts, voiceprints, caches) ---
+# Everything in data/ is created on your computer when JOEL runs, except the bundled model.
+data/*
+!data/models/
+data/models/*
+!data/models/silero_vad_v6.onnx
+!data/models/README.md
+
+# --- Logs ---
+joel.log
+*.log
+
+# --- OS / editor clutter ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

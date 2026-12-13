@@ -1,0 +1,7 @@
+# Normalise line endings so scripts work after cloning on any OS
+* text=auto
+*.bat text eol=crlf
+*.sh  text eol=lf
+*.py  text eol=lf
+*.onnx binary
+*.png binary

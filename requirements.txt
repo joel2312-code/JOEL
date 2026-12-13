@@ -1,0 +1,13 @@
+SpeechRecognition
+sounddevice
+pyttsx3; sys_platform != "darwin"
+standard-aifc; python_version >= "3.13"
+audioop-lts; python_version >= "3.13"
+edge-tts
+numpy
+icalendar
+recurring-ical-events
+pypdf
+onnxruntime
+huggingface_hub
+miniaudio

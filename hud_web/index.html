@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J.O.E.L.</title>
+<link rel="icon" href="/icon.png">
+<style>
+:root {
+  --bg: #05080d;
+  --accent: #38c6ff;
+  --accent-rgb: 56, 198, 255;
+  --text: #e6f4ff;
+  --muted: #7d93a8;
+  --faint: #45586b;
+  --glass: rgba(255, 255, 255, 0.035);
+  --line: rgba(var(--accent-rgb), 0.16);
+  --danger: #ff5468;
+  --sans: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  transition: --accent 0.6s;
+}
+/* backdrop: soft accent glow, dot grid, vignette */
+.backdrop { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+.backdrop::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(60% 55% at 50% 45%, rgba(var(--accent-rgb), 0.10), transparent 70%);
+  transition: background 0.8s;
+}
+.backdrop::after {
+  content: ""; position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(80% 80% at 50% 50%, #000 30%, transparent 100%);
+}
+
+.app {
+  position: relative; z-index: 1; height: 100%;
+  display: grid;
+  grid-template-rows: 60px 1fr auto;
+  grid-template-columns: 300px 1fr 400px;
+  grid-template-areas: "top top top" "left center right" "bottom bottom bottom";
+  gap: 16px; padding: 14px 18px 16px;
+}
+
+/* ---------------------------------------------------------------- top bar */
+.top { grid-area: top; display: flex; align-items: center; gap: 18px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 12px; flex: none; }
+.brand-dot {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 1.5px solid rgba(var(--accent-rgb), 0.7);
+  display: grid; place-items: center;
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35), inset 0 0 10px rgba(var(--accent-rgb), 0.3);
+}
+.brand-dot i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.brand h1 { font-size: 19px; font-weight: 600; letter-spacing: 0.32em; }
+.brand small { display: block; font-size: 10px; color: var(--muted); letter-spacing: 0.18em; margin-top: 2px; font-weight: 500; }
+.pill {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 6px 13px 6px 11px; border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.10); border: 1px solid rgba(var(--accent-rgb), 0.30);
+  color: var(--accent); font-size: 11.5px; font-weight: 600; letter-spacing: 0.12em;
+}
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+/* colour picker */
+.colour { position: relative; flex: none; }
+.colour-btn {
+  width: 30px; height: 30px; border-radius: 50%; cursor: pointer; padding: 0;
+  background: conic-gradient(#ff5468, #ffb547, #f5ff5c, #4dffa6, #38c6ff, #a48bff, #ff86d9, #ff5468);
+  border: 2px solid rgba(var(--accent-rgb), 0.6); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.35);
+}
+.colour-btn:hover { transform: scale(1.08); }
+.colour-pop {
+  display: none; position: absolute; top: 40px; left: 0; z-index: 50; width: 236px; padding: 14px;
+  background: rgba(8, 13, 20, 0.97); border: 1px solid rgba(var(--accent-rgb), 0.3); border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+}
+.colour-pop.open { display: block; }
+.colour-pop h3 { font-size: 10.5px; letter-spacing: 0.16em; color: var(--muted); font-weight: 600; margin: 0 0 10px; }
+.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+.swatches button { aspect-ratio: 1; border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,0.12); padding: 0; }
+.swatches button:hover, .swatches button.on { border-color: #fff; }
+.colour-row { display: flex; align-items: center; gap: 10px; }
+.colour-row input[type=color] { width: 44px; height: 30px; border: none; padding: 0; background: none; cursor: pointer; }
+.colour-row input[type=text] {
+  flex: 1; min-width: 0; height: 30px; padding: 0 9px; border-radius: 8px; font: 12px var(--mono);
+  color: var(--text); background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); outline: none;
+}
+.colour-row input[type=text]:focus { border-color: rgba(var(--accent-rgb), 0.5); }
+.ticker {
+  flex: 1; min-width: 0; overflow: hidden; height: 32px; display: flex; align-items: center;
+  border-radius: 10px; background: var(--glass); border: 1px solid rgba(255,255,255,0.05);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.ticker-track { display: inline-flex; white-space: nowrap; gap: 46px; padding-left: 100%; color: var(--muted); font-size: 12.5px; animation: scroll linear infinite; }
+.ticker-track span b { color: var(--accent); font-weight: 600; margin-right: 10px; font-size: 10px; letter-spacing: 0.15em; }
+@keyframes scroll { to { transform: translateX(-100%); } }
+.clock { flex: none; text-align: right; }
+.clock .time { font-size: 24px; font-weight: 300; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.clock .time em { font-style: normal; font-size: 12px; color: var(--muted); margin-left: 4px; }
+.clock .date { font-size: 11px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ---------------------------------------------------------------- cards */
+.col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.left { grid-area: left; }
+.right { grid-area: right; }
+.card {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 15px 16px;
+  backdrop-filter: blur(18px);
+  position: relative;
+  transition: border-color 0.6s;
+}
+.card::before { /* top highlight */
+  content: ""; position: absolute; left: 16px; right: 16px; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.55), transparent);
+}
+.card h2 {
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.2em; color: var(--muted);
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+}
+.card h2 span { color: var(--faint); font-weight: 500; letter-spacing: 0.08em; font-family: var(--mono); }
+
+/* system */
+.meter { margin-bottom: 12px; }
+.meter:last-of-type { margin-bottom: 4px; }
+.meter-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin-bottom: 6px; }
+.meter-row label { color: var(--muted); }
+.meter-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.06); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 3px; background: linear-gradient(90deg, rgba(var(--accent-rgb),0.5), var(--accent)); box-shadow: 0 0 10px rgba(var(--accent-rgb),0.5); transition: width 0.8s ease, background 0.6s; }
+.bar i.hot { background: linear-gradient(90deg, #ff9a54, var(--danger)); box-shadow: 0 0 10px rgba(255,84,104,0.5); }
+#spark { width: 100%; height: 38px; display: block; margin-top: 10px; }
+
+/* today */
+.today-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.temp { font-size: 34px; font-weight: 300; line-height: 1; }
+.temp sup { font-size: 14px; color: var(--muted); vertical-align: top; margin-left: 2px; }
+.cond { text-align: right; font-size: 12px; color: var(--muted); line-height: 1.4; text-transform: capitalize; }
+.cond b { display: block; color: var(--text); font-weight: 500; font-size: 13px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 14px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+.cal .dow { color: var(--faint); font-size: 9.5px; letter-spacing: 0.08em; padding-bottom: 3px; }
+.cal .d { padding: 4px 0; border-radius: 7px; color: var(--muted); }
+.cal .d.past { color: var(--faint); }
+.cal .d.now { background: var(--accent); color: #031018; font-weight: 700; box-shadow: 0 0 14px rgba(var(--accent-rgb),0.55); }
+
+/* timers */
+.timers { flex: 1; min-height: 0; overflow: auto; }
+.empty { color: var(--faint); font-size: 12.5px; }
+.timer { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+.timer:first-of-type { border-top: 0; padding-top: 2px; }
+.timer .ico { width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center; background: rgba(var(--accent-rgb),0.10); color: var(--accent); font-size: 13px; }
+.timer .what { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timer .what small { display: block; font-size: 10.5px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.timer .when { font-family: var(--mono); font-size: 13px; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- centre */
+.center { grid-area: center; position: relative; display: flex; flex-direction: column; align-items: center; min-height: 0; min-width: 0; }
+.stage { position: relative; flex: 1; width: 100%; min-height: 0; cursor: pointer; }
+#reactor { position: absolute; inset: 0; width: 100%; height: 100%; }
+.status { text-align: center; margin-top: 2px; }
+.status .label { font-size: 15px; font-weight: 600; letter-spacing: 0.26em; color: var(--accent); text-shadow: 0 0 18px rgba(var(--accent-rgb), 0.55); transition: color 0.6s; }
+.status .sub { font-size: 12.5px; color: var(--muted); margin-top: 7px; min-height: 18px; transition: opacity 0.5s; }
+.wave-wrap { width: min(560px, 92%); margin-top: 14px; }
+.wave-head { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.18em; color: var(--faint); margin-bottom: 6px; font-weight: 600; }
+.wave-head b { color: var(--accent); font-weight: 600; }
+#wave { width: 100%; height: 46px; display: block; }
+.compact-line { display: none; max-width: 640px; text-align: center; font-size: 14px; color: var(--text); margin-top: 10px; line-height: 1.45; }
+
+/* ---------------------------------------------------------------- conversation */
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 8px; }
+.chat h2 { flex: none; }
+.messages { flex: 1; min-height: 0; overflow-y: auto; padding-right: 6px; margin-right: -6px; scroll-behavior: smooth; user-select: text; }
+.messages::-webkit-scrollbar { width: 5px; }
+.messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+.msg { margin: 0 0 12px; display: flex; flex-direction: column; animation: rise 0.35s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.msg .who { font-size: 10px; letter-spacing: 0.16em; font-weight: 600; color: var(--faint); margin-bottom: 5px; display: flex; gap: 8px; }
+.msg .who time { font-family: var(--mono); letter-spacing: 0; font-weight: 400; }
+.bubble { padding: 10px 13px; border-radius: 14px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; max-width: 94%; }
+.msg.joel .bubble { background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.22); border-top-left-radius: 4px; }
+.msg.you { align-items: flex-end; }
+.msg.you .who { flex-direction: row-reverse; }
+.msg.you .bubble { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); border-top-right-radius: 4px; color: #d3e2ef; }
+.msg.sys { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 11.5px; color: var(--muted); }
+.msg.sys::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: rgba(var(--accent-rgb), 0.6); flex: none; }
+.caret { display: inline-block; width: 7px; height: 1em; vertical-align: -2px; margin-left: 2px; background: var(--accent); animation: blink 0.9s steps(1) infinite; }
+
+/* ---------------------------------------------------------------- bottom */
+.bottom { grid-area: bottom; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.command {
+  width: min(760px, 100%); display: flex; align-items: center; gap: 10px;
+  padding: 6px 6px 6px 16px; border-radius: 14px;
+  background: rgba(255,255,255,0.045); border: 1px solid rgba(var(--accent-rgb), 0.22);
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.command:focus-within { border-color: rgba(var(--accent-rgb), 0.6); box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.10), 0 0 30px rgba(var(--accent-rgb), 0.12); }
+.command .prompt { color: var(--accent); font-family: var(--mono); font-size: 14px; }
+.command input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font: 14.5px var(--sans); padding: 9px 0; user-select: text; }
+.command input::placeholder { color: var(--faint); }
+.btn {
+  border: 0; cursor: pointer; border-radius: 10px; height: 36px; padding: 0 14px;
+  display: inline-flex; align-items: center; gap: 7px; font: 600 12px var(--sans); letter-spacing: 0.06em;
+  transition: transform 0.12s, background 0.2s, box-shadow 0.2s;
+}
+.btn:active { transform: scale(0.96); }
+.btn.primary { background: var(--accent); color: #031018; box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.35); }
+.btn.ghost { background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid rgba(255,255,255,0.07); }
+.btn.ghost:hover { color: var(--text); background: rgba(var(--accent-rgb), 0.10); border-color: rgba(var(--accent-rgb), 0.3); }
+.btn svg { width: 15px; height: 15px; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chip {
+  cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--muted);
+  background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07);
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.chip:hover { color: var(--text); background: rgba(var(--accent-rgb), 0.10); border-color: rgba(var(--accent-rgb), 0.35); }
+
+/* ---------------------------------------------------------------- responsive / mini */
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 1fr 360px; grid-template-areas: "top top" "center right" "bottom bottom"; }
+  .left { display: none; }
+}
+@media (max-width: 820px) {
+  .app { grid-template-columns: 1fr; grid-template-areas: "top" "center" "bottom"; }
+  .right, .ticker { display: none; }
+  .compact-line { display: block; }
+  .chips { display: none; }
+}
+body.mini .app { grid-template-columns: 1fr; grid-template-rows: 1fr; grid-template-areas: "center"; padding: 6px; }
+body.mini .top, body.mini .left, body.mini .right, body.mini .bottom, body.mini .wave-wrap, body.mini .status .sub, body.mini .compact-line { display: none; }
+body.mini .status .label { font-size: 11px; letter-spacing: 0.2em; }
+body.mini .backdrop::after { display: none; }
+.mini-hint { display: none; }
+</style>
+</head>
+<body>
+<div class="backdrop"></div>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-dot"><i></i></div>
+      <div><h1>JOEL</h1><small>PERSONAL ASSISTANT</small></div>
+    </div>
+    <div class="pill" id="pill"><i></i><span id="pill-text">STARTING</span></div>
+    <div class="colour">
+      <button type="button" class="colour-btn" id="colour-btn" title="Change JOEL's colour"></button>
+      <div class="colour-pop" id="colour-pop">
+        <h3>COLOUR</h3>
+        <div class="swatches" id="swatches"></div>
+        <div class="colour-row">
+          <input type="color" id="colour-pick" title="Pick any colour">
+          <input type="text" id="colour-text" placeholder="#ff00aa or 'pink'" spellcheck="false">
+        </div>
+      </div>
+    </div>
+    <div class="ticker" id="ticker"><div class="ticker-track" id="ticker-track"></div></div>
+    <div class="clock"><div class="time" id="time">--:--</div><div class="date" id="date"></div></div>
+  </header>
+
+  <aside class="col left">
+    <section class="card">
+      <h2>SYSTEM <span id="uptime">00:00:00</span></h2>
+      <div class="meter"><div class="meter-row"><label>Processor</label><b id="cpu-v">--</b></div><div class="bar"><i id="cpu-b"></i></div></div>
+      <div class="meter"><div class="meter-row"><label>Memory</label><b id="mem-v">--</b></div><div class="bar"><i id="mem-b"></i></div></div>
+      <div class="meter"><div class="meter-row"><label>Power</label><b id="bat-v">--</b></div><div class="bar"><i id="bat-b"></i></div></div>
+      <canvas id="spark"></canvas>
+    </section>
+    <section class="card">
+      <h2>TODAY <span id="city">--</span></h2>
+      <div class="today-top">
+        <div class="temp" id="temp">--<sup>°C</sup></div>
+        <div class="cond"><b id="cond">Fetching weather</b><span id="dayname"></span></div>
+      </div>
+      <div class="cal" id="cal"></div>
+    </section>
+    <section class="card timers">
+      <h2>TIMERS &amp; REMINDERS <span id="timer-count"></span></h2>
+      <div id="timers"><div class="empty">Nothing set. Try “set a timer for 10 minutes”.</div></div>
+    </section>
+  </aside>
+
+  <main class="center">
+    <div class="stage" id="stage" title="Click to talk · Right-click for mini mode"><canvas id="reactor"></canvas></div>
+    <div class="status">
+      <div class="label" id="status">INITIALISING</div>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="compact-line" id="compact"></div>
+    <div class="wave-wrap">
+      <div class="wave-head"><span>MICROPHONE</span><b id="mic-state">STANDBY</b></div>
+      <canvas id="wave"></canvas>
+    </div>
+  </main>
+
+  <aside class="col right">
+    <section class="card chat">
+      <h2>CONVERSATION <span id="speaker">VOICE: --</span></h2>
+      <div class="messages" id="messages"></div>
+    </section>
+    <section class="card" style="padding:12px 16px">
+      <h2 style="margin-bottom:8px">SYSTEMS</h2>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12px">
+        <span style="color:var(--muted)">Brain</span><span id="brain" style="text-align:right;font-family:var(--mono);font-size:11.5px">--</span>
+        <span style="color:var(--muted)">Ears</span><span id="ears" style="text-align:right;font-family:var(--mono);font-size:11.5px">--</span>
+        <span style="color:var(--muted)">Wake word</span><span id="wake" style="text-align:right;font-family:var(--mono);font-size:11.5px">--</span>
+      </div>
+    </section>
+  </aside>
+
+  <footer class="bottom">
+    <form class="command" id="form" autocomplete="off">
+      <span class="prompt">›</span>
+      <input id="input" placeholder="Type a command, or just say “Hey Joel”…" spellcheck="false">
+      <button type="button" class="btn ghost" id="talk" title="Talk without the wake word">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>TALK</button>
+      <button type="submit" class="btn primary">SEND
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <div class="chips" id="chips"></div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ themes & states
+const THEMES = {
+  arc:     { listening: "#38c6ff", awake: "#4dffa6", thinking: "#ffb547", speaking: "#5ef2ff", error: "#ff5468", booting: "#5b8cff", translating: "#c48bff" },
+  iron:    { listening: "#ff5a45", awake: "#ffc247", thinking: "#ffd166", speaking: "#ff8a5c", error: "#ff2f55", booting: "#d4a017", translating: "#ff8fab" },
+  frost:   { listening: "#cfe9ff", awake: "#b8ffe0", thinking: "#9fd3ff", speaking: "#ffffff", error: "#ff6b6b", booting: "#9fb8c8", translating: "#d6c8ff" },
+  matrix:  { listening: "#2bff88", awake: "#5cffd6", thinking: "#c8ff3d", speaking: "#8affc1", error: "#ff3d63", booting: "#2a9d5c", translating: "#66ffcc" },
+  stealth: { listening: "#a48bff", awake: "#7bffd9", thinking: "#ff86d9", speaking: "#c9b3ff", error: "#ff4d6d", booting: "#6a5ab0", translating: "#ffa6f0" },
+};
+const STATUS = {
+  booting: ["INITIALISING", "Bringing systems online"],
+  listening: ["STANDING BY", null],
+  awake: ["GO AHEAD", "I'm listening — no need to say “Joel”"],
+  thinking: ["THINKING", "Working on it"],
+  speaking: ["SPEAKING", "Talk or press Esc to interrupt"],
+  error: ["ATTENTION", "Something needs a look — check joel.log"],
+  translating: ["TRANSLATING", ""],
+};
+const TIPS = [
+  "Try “Hey Joel, good morning” for a briefing", "Try “Hey Joel, focus for 25 minutes”",
+  "Try “Hey Joel, what's on my screen?”", "Try “Hey Joel, remind me at 5 pm to call Mum”",
+  "Try “Hey Joel, learn my voice”", "Try “Hey Joel, play some lofi on YouTube”",
+  "Try “Hey Joel, translate to Spanish”", "Try “Hey Joel, change your colour to pink”",
+  "Click the reactor to talk without the wake word", "Right-click the reactor for mini mode",
+  "Try “Hey Joel, tidy up my downloads”", "Try “Hey Joel, summarise what I've selected”",
+];
+const QUICK = [
+  ["Good morning", "good morning"], ["What's on my screen?", "what's on my screen"],
+  ["Focus 25 min", "focus for 25 minutes"], ["Screenshot", "take a screenshot"],
+  ["Weather", "what's the weather"], ["Latest news", "what's the latest news"],
+  ["Reminders", "list my reminders"], ["Mini mode", "__mini"],
+];
+
+const S = {
+  state: "booting", theme: "arc", accent: [56, 198, 255], target: [56, 198, 255],
+  level: 0, levelSmooth: 0, levels: new Array(160).fill(0), info: {}, reminders: [],
+  started: Date.now(), cpuHist: [], mini: false, typing: null,
+};
+const $ = id => document.getElementById(id);
+const DEMO = location.search.includes("demo");
+const TOKEN = new URLSearchParams(location.search).get("t") || "";
+const ACTIONS = { send: "send", talk: "talk", stop: "stop", toggle_mini: "mini", theme: "theme" };
+function call(name, arg) {
+  if (DEMO) { console.log("api", name, arg); if (name === "toggle_mini") setMini(!S.mini); return; }
+  fetch("/api/" + ACTIONS[name], { method: "POST", headers: { "X-Joel-Token": TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(arg === undefined ? {} : { text: arg }) }).catch(() => {});
+}
+
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+// Any colour works as a theme: the other states (thinking, speaking...) are worked out from it.
+function rgbHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslHex(h, s, l) {
+  h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return "#" + [f(0), f(8), f(4)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function paletteFrom(hex) {
+  let [h, s, l] = rgbHsl(hexRgb(hex));
+  l = Math.max(0.42, Math.min(0.78, l));   // keep it bright enough to glow on the dark background
+  // Same hue in every state, so the colour you chose is the colour you see - only the brightness changes.
+  return { listening: hslHex(h, s, l), awake: hslHex(h, Math.min(1, s * 1.1), Math.min(0.82, l + 0.08)),
+           speaking: hslHex(h, s * 0.9, Math.min(0.86, l + 0.14)), thinking: hslHex(h, s, l - 0.08),
+           translating: hslHex(h + 20, s, l), booting: hslHex(h, s * 0.7, l - 0.12), error: "#ff5468" };
+}
+function cssColour(text) {
+  // any CSS colour ("pink", "#f0a", "rgb(1,2,3)") -> "#rrggbb", or null
+  const probe = document.createElement("canvas").getContext("2d");
+  const t = String(text || "").trim(), results = [];
+  for (const sentinel of ["#000001", "#000002"]) { probe.fillStyle = sentinel; probe.fillStyle = t; results.push(probe.fillStyle); }
+  if (!t || results[0] !== results[1]) return null;  // not a colour: the sentinel stayed
+  const m = results[0].match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);  // semi-transparent colours come back as rgba()
+  return m ? "#" + m.slice(1, 4).map(x => (+x).toString(16).padStart(2, "0")).join("") : results[0];
+}
+function setTheme(v) {
+  v = String(v || "").trim().toLowerCase();
+  if (THEMES[v]) { S.theme = v; S.custom = null; }
+  else { const hex = cssColour(v); if (!hex || !hex.startsWith("#")) return; S.theme = hex; S.custom = paletteFrom(hex); }
+  setAccent(); markSwatch();
+}
+function setAccent() {
+  const pal = S.custom || THEMES[S.theme] || THEMES.arc;
+  S.target = hexRgb(pal[S.state] || pal.listening);
+}
+function applyAccentCss() {
+  const [r, g, b] = S.accent.map(Math.round);
+  const root = document.documentElement.style;
+  root.setProperty("--accent", `rgb(${r},${g},${b})`);
+  root.setProperty("--accent-rgb", `${r}, ${g}, ${b}`);
+}
+
+// ------------------------------------------------------------------ events from Python
+const hud = window.hud = {
+  push(batch) { for (const [kind, value, history] of batch) handle(kind, value, history); },
+};
+function handle(kind, v, history) {
+  switch (kind) {
+    case "reset": finishTyping(); $("messages").innerHTML = ""; break;
+    case "state": S.state = v; setAccent(); renderStatus(); break;
+    case "you": addMsg("you", v); break;
+    case "joel": addMsg("joel", v, !history); break;
+    case "sys": addMsg("sys", v); break;
+    case "reminders": S.reminders = v || []; renderTimers(); break;
+    case "theme": setTheme(v); break;
+    case "mini": setMini(!!v); break;
+    case "news": renderNews(v || []); break;
+    case "info": Object.assign(S.info, v || {}); renderInfo(); break;
+    case "level": S.level = Math.max(0, Math.min(1, +v || 0)); break;
+    case "stats": renderStats(v || {}); break;
+  }
+}
+
+// ------------------------------------------------------------------ status & info
+function renderStatus() {
+  const [label, sub] = STATUS[S.state] || ["", ""];
+  let l = label, s = sub;
+  if (S.state === "listening") s = `Say “${S.info.wake ? titleCase(S.info.wake) : "Joel"}” or click the reactor`;
+  if (S.state === "translating" && S.info.translating) s = S.info.translating;
+  $("status").textContent = l;
+  $("sub").textContent = s || "";
+  $("pill-text").textContent = { error: "FAULT", booting: "STARTING" }[S.state] || "ONLINE";
+  $("mic-state").textContent = { speaking: "VOICE OUT", thinking: "PROCESSING", booting: "STARTING" }[S.state] ||
+    (S.state === "awake" ? "LISTENING" : "WAITING FOR WAKE WORD");
+}
+function titleCase(s) { return String(s).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
+function renderInfo() {
+  const i = S.info;
+  if (i.brain) $("brain").textContent = String(i.brain).split("/").pop();
+  if (i.ears) $("ears").textContent = String(i.ears).split("/").pop();
+  if (i.wake) $("wake").textContent = titleCase(i.wake);
+  if (i.city) $("city").textContent = String(i.city).toUpperCase();
+  if (i.speaker !== undefined) $("speaker").textContent = "VOICE: " + (i.speaker ? String(i.speaker).toUpperCase() : "UNKNOWN");
+  if (i.weather) {
+    const m = String(i.weather).match(/(-?\d+)\s*°?\s*C?\s*(.*)/i);
+    if (m) { $("temp").innerHTML = `${m[1]}<sup>°C</sup>`; $("cond").textContent = (m[2] || "").toLowerCase() || "—"; }
+    else $("cond").textContent = i.weather;
+  }
+  renderStatus();
+}
+
+// ------------------------------------------------------------------ conversation
+const MAX_MSGS = 200;
+function stamp() { const d = new Date(); return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+function addMsg(who, text, type) {
+  text = String(text ?? "");
+  const box = $("messages");
+  const el = document.createElement("div");
+  el.className = "msg " + who;
+  if (who === "sys") { el.textContent = text; }
+  else {
+    const head = document.createElement("div");
+    head.className = "who";
+    head.innerHTML = `<span>${who === "you" ? "YOU" : "JOEL"}</span><time>${stamp()}</time>`;
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    el.append(head, bubble);
+    if (type) { finishTyping(); S.typing = { bubble, text, shown: 0 }; bubble.innerHTML = '<span class="caret"></span>'; }
+    else bubble.textContent = text;
+  }
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.appendChild(el);
+  while (box.children.length > MAX_MSGS) box.firstChild.remove();
+  if (atBottom || who !== "sys") box.scrollTop = box.scrollHeight;
+  if (who !== "sys") $("compact").textContent = (who === "you" ? "You: " : "") + text;
+}
+function finishTyping() { if (S.typing) { S.typing.bubble.textContent = S.typing.text; S.typing = null; } }
+function stepTyping() {
+  const t = S.typing; if (!t) return;
+  t.shown = Math.min(t.text.length, t.shown + Math.max(2, Math.ceil(t.text.length / 90)));
+  t.bubble.textContent = t.text.slice(0, t.shown);
+  if (t.shown < t.text.length) { const c = document.createElement("span"); c.className = "caret"; t.bubble.appendChild(c); }
+  else S.typing = null;
+  const box = $("messages"); box.scrollTop = box.scrollHeight;
+}
+
+// ------------------------------------------------------------------ panels
+function renderStats(s) {
+  const set = (id, val, text, hot) => {
+    $(id + "-v").textContent = text;
+    const bar = $(id + "-b"); bar.style.width = (val ?? 0) + "%"; bar.classList.toggle("hot", !!hot);
+  };
+  set("cpu", s.cpu, s.cpu == null ? "--" : Math.round(s.cpu) + "%", s.cpu > 85);
+  set("mem", s.memory, s.memory == null ? "--" : Math.round(s.memory) + "%", s.memory > 88);
+  if (s.battery == null) set("bat", 100, "Mains", false);
+  else set("bat", s.battery, Math.round(s.battery) + "%" + (s.charging ? " · charging" : ""), s.battery < 20 && !s.charging);
+  if (s.cpu != null) { if (!S.cpuHist.length) S.cpuHist = new Array(59).fill(s.cpu); S.cpuHist.push(s.cpu); if (S.cpuHist.length > 60) S.cpuHist.shift(); drawSpark(); }
+}
+function drawSpark() {
+  const c = $("spark"), ctx = fit(c), w = c.clientWidth, h = c.clientHeight, d = S.cpuHist;
+  ctx.clearRect(0, 0, w, h);
+  if (d.length < 2) return;
+  const x = i => (i / 59) * w, y = v => h - 2 - (v / 100) * (h - 4);
+  ctx.beginPath(); d.forEach((v, i) => i ? ctx.lineTo(x(i + 60 - d.length), y(v)) : ctx.moveTo(x(60 - d.length), y(v)));
+  const [r, g, b] = S.accent.map(Math.round);
+  ctx.strokeStyle = `rgba(${r},${g},${b},0.9)`; ctx.lineWidth = 1.5; ctx.lineJoin = "round"; ctx.stroke();
+  ctx.lineTo(w, h); ctx.lineTo(x(60 - d.length), h); ctx.closePath();
+  const grad = ctx.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, `rgba(${r},${g},${b},0.22)`); grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.fillStyle = "rgba(125,147,168,0.6)"; ctx.font = "9.5px " + getComputedStyle(document.body).getPropertyValue("--mono");
+  ctx.fillText("CPU · 60s", 0, 9);
+}
+function renderTimers() {
+  const box = $("timers"), items = S.reminders.slice(0, 6);
+  $("timer-count").textContent = items.length ? items.length : "";
+  if (!items.length) { box.innerHTML = '<div class="empty">Nothing set. Try “set a timer for 10 minutes”.</div>'; return; }
+  box.innerHTML = "";
+  for (const it of items) {
+    const row = document.createElement("div"); row.className = "timer";
+    const icon = { timer: "⏱", focus: "◎" }[it.kind] || "◆";
+    const kind = { timer: "Timer", focus: "Focus" }[it.kind] || "Reminder";
+    row.innerHTML = `<div class="ico">${icon}</div><div class="what"></div><div class="when" data-due="${it.due}" data-kind="${it.kind}"></div>`;
+    row.querySelector(".what").textContent = it.text || kind;
+    const sm = document.createElement("small"); sm.textContent = kind; row.querySelector(".what").appendChild(sm);
+    box.appendChild(row);
+  }
+  tickTimers();
+}
+function tickTimers() {
+  for (const el of document.querySelectorAll(".when")) {
+    const due = +el.dataset.due, kind = el.dataset.kind;
+    if (kind === "timer" || kind === "focus") {
+      const left = Math.max(0, Math.round(due - Date.now() / 1000));
+      const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60), s = left % 60;
+      el.textContent = (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(s).padStart(2, "0");
+    } else {
+      const d = new Date(due * 1000), today = new Date().toDateString() === d.toDateString();
+      el.textContent = (today ? "" : d.toLocaleDateString([], { weekday: "short" }) + " ") + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+  }
+}
+function renderNews(items) {
+  const t = $("ticker-track");
+  t.innerHTML = "";
+  items.forEach(txt => { const s = document.createElement("span"); s.innerHTML = "<b>NEWS</b>"; s.append(txt); t.appendChild(s); });
+  requestAnimationFrame(() => { t.style.animationDuration = Math.max(40, t.scrollWidth / 55) + "s"; });
+}
+function renderCalendar() {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const first = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  let html = ["M", "T", "W", "T", "F", "S", "S"].map(d => `<div class="dow">${d}</div>`).join("");
+  html += "<div></div>".repeat(first);
+  for (let d = 1; d <= days; d++) html += `<div class="d${d === now.getDate() ? " now" : d < now.getDate() ? " past" : ""}">${d}</div>`;
+  $("cal").innerHTML = html;
+  $("dayname").textContent = now.toLocaleDateString([], { weekday: "long" });
+}
+function tickClock() {
+  const now = new Date();
+  const t = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const m = t.match(/^(.*?)(\s?[AP]M)$/i);
+  $("time").innerHTML = m ? `${m[1]}<em>${m[2].trim()}</em>` : t;
+  $("date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const up = Math.floor((Date.now() - S.started) / 1000);
+  $("uptime").textContent = [up / 3600, up % 3600 / 60, up % 60].map(n => String(Math.floor(n)).padStart(2, "0")).join(":");
+  if (S.state === "listening") {
+    $("sub").textContent = Math.floor(Date.now() / 8000) % 2 ? TIPS[Math.floor(Date.now() / 16000) % TIPS.length]
+      : `Say “${S.info.wake ? titleCase(S.info.wake) : "Joel"}” or click the reactor`;
+  }
+  if (now.getHours() === 0 && now.getMinutes() === 0 && now.getSeconds() < 2) renderCalendar();
+  tickTimers();
+}
+
+// ------------------------------------------------------------------ canvas helpers
+function fit(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return ctx;
+}
+const rgba = a => { const [r, g, b] = S.accent.map(Math.round); return `rgba(${r},${g},${b},${a})`; };
+
+// ------------------------------------------------------------------ reactor
+let last = performance.now(), phase = 0, energy = 0.3, boot = 0;
+function drawReactor(dt) {
+  const c = $("reactor"), ctx = fit(c), w = c.clientWidth, h = c.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, R = Math.max(30, Math.min(w, h) * (S.mini ? 0.42 : 0.44));
+  const st = S.state, L = S.levelSmooth;
+  const targetEnergy = { thinking: 1.0, speaking: 0.75, booting: 0.9, awake: 0.55, error: 0.4 }[st] ?? 0.3;
+  energy += (targetEnergy - energy) * Math.min(1, dt * 3);
+  phase += dt * (0.25 + energy * 1.1);
+  boot = Math.min(1, boot + dt * 0.6);
+  ctx.lineCap = "round";
+
+  // halo
+  const halo = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.25);
+  halo.addColorStop(0, rgba(0.16 + L * 0.25)); halo.addColorStop(0.5, rgba(0.04 + L * 0.05)); halo.addColorStop(1, rgba(0));
+  ctx.fillStyle = halo; ctx.fillRect(cx - R * 1.3, cy - R * 1.3, R * 2.6, R * 2.6);
+
+  // outer tick ring
+  const ticks = S.mini ? 60 : 120;
+  for (let i = 0; i < ticks * boot; i++) {
+    const a = (i / ticks) * Math.PI * 2 + phase * 0.08, major = i % 10 === 0;
+    const r1 = R * (major ? 0.92 : 0.955);
+    ctx.strokeStyle = rgba(major ? 0.75 : 0.22); ctx.lineWidth = major ? 1.6 : 1;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
+  }
+  // thin full circles
+  for (const [s, a] of [[1.02, 0.18], [0.86, 0.10], [0.62, 0.10]]) { ctx.strokeStyle = rgba(a); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R * s, 0, Math.PI * 2); ctx.stroke(); }
+
+  // rotating segmented rings (with glow)
+  ctx.save(); ctx.shadowColor = rgba(0.9); ctx.shadowBlur = 12;
+  const rings = [[0.86, 3, 0.55, 3, 1], [0.76, 5, 0.32, 2, -1.5], [0.68, 2, 1.25, 1.5, 0.8]];
+  rings.forEach(([s, n, ext, lw, dir], k) => {
+    for (let i = 0; i < n; i++) {
+      const start = phase * dir * (k === 1 ? 0.9 : 0.6) + (i / n) * Math.PI * 2 + k;
+      ctx.strokeStyle = rgba(0.85 - k * 0.2); ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.arc(cx, cy, R * s, start, start + ext * boot); ctx.stroke();
+    }
+  });
+  ctx.restore();
+
+  // orbiting markers
+  for (let k = 0; k < 3; k++) {
+    const a = -phase * 0.7 + k * (Math.PI * 2 / 3), r = R * 1.06;
+    ctx.fillStyle = rgba(0.95);
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // voice ring: radial bars driven by the real microphone level history
+  const bars = S.mini ? 48 : 96, inner = R * 0.40, span = R * 0.17;
+  ctx.save(); ctx.shadowColor = rgba(0.8); ctx.shadowBlur = 8;
+  for (let i = 0; i < bars; i++) {
+    const half = i < bars / 2 ? i : bars - 1 - i;               // mirrored left/right
+    const v = S.levels[S.levels.length - 1 - Math.floor(half * (S.levels.length / (bars / 2)) * 0.5)] || 0;
+    const shimmer = st === "thinking" ? 0.18 * (0.5 + 0.5 * Math.sin(phase * 4 + i * 0.5)) : 0;
+    const len = 2 + span * Math.min(1, v * 1.25 + shimmer);
+    const a = (i / bars) * Math.PI * 2 - Math.PI / 2;
+    ctx.strokeStyle = rgba(0.35 + Math.min(0.6, v));
+    ctx.lineWidth = Math.max(1.5, (Math.PI * 2 * inner / bars) * 0.45);
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * (inner + len), cy + Math.sin(a) * (inner + len)); ctx.stroke();
+  }
+  ctx.restore();
+
+  // thinking: comet orbit
+  if (st === "thinking" || st === "booting") {
+    for (let j = 0; j < 18; j++) {
+      const a = phase * 3.2 - j * 0.07, r = R * 0.62;
+      ctx.fillStyle = rgba(0.9 * (1 - j / 18));
+      ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3 * (1 - j / 22), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // core orb: breathes, and swells with your real voice level
+  const speakPulse = st === "speaking" ? 0.08 * (0.5 + 0.5 * Math.sin(performance.now() / 110)) : 0;
+  const breathe = 0.02 * Math.sin(performance.now() / 900);
+  const core = R * (0.25 + breathe + speakPulse + L * 0.08);
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, core * 1.6);
+  g.addColorStop(0, "rgba(255,255,255,0.95)"); g.addColorStop(0.18, rgba(0.95)); g.addColorStop(0.5, rgba(0.35)); g.addColorStop(1, rgba(0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, core * 1.6, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = rgba(0.7); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, core * 0.95, 0, Math.PI * 2); ctx.stroke();
+  // hex frame
+  ctx.strokeStyle = rgba(0.35); ctx.lineWidth = 1; ctx.beginPath();
+  for (let k = 0; k <= 6; k++) { const a = k * Math.PI / 3 + phase * 0.15, r = R * 0.33; k ? ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) : ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+  ctx.stroke();
+}
+
+// ------------------------------------------------------------------ real mic waveform
+function drawWave() {
+  const c = $("wave"), ctx = fit(c), w = c.clientWidth, h = c.clientHeight, d = S.levels;
+  ctx.clearRect(0, 0, w, h);
+  const n = 80, step = w / n, mid = h / 2;
+  for (let i = 0; i < n; i++) {
+    const v = d[d.length - n + i] || 0;
+    const hh = Math.max(1.5, v * (h / 2 - 2));
+    const fade = 0.25 + 0.75 * (i / n);
+    ctx.fillStyle = rgba((0.25 + Math.min(0.75, v * 1.2)) * fade);
+    const x = i * step + 1, bw = Math.max(1.5, step - 3);
+    roundRect(ctx, x, mid - hh, bw, hh * 2, Math.min(bw / 2, 2)); ctx.fill();
+  }
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+// ------------------------------------------------------------------ main loop
+let levelClock = 0, typeClock = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  for (let i = 0; i < 3; i++) S.accent[i] += (S.target[i] - S.accent[i]) * Math.min(1, dt * 4);
+  applyAccentCss();
+  S.levelSmooth += (S.level - S.levelSmooth) * Math.min(1, dt * (S.level > S.levelSmooth ? 18 : 6));
+  levelClock += dt;
+  if (levelClock > 0.04) { levelClock = 0; S.levels.push(S.levelSmooth); S.levels.shift(); S.level *= 0.85; }
+  typeClock += dt;
+  if (typeClock > 0.025) { typeClock = 0; stepTyping(); }
+  drawReactor(dt);
+  if (!S.mini) drawWave();
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ input
+function setMini(on) { S.mini = on; document.body.classList.toggle("mini", on); }
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("input").value.trim(); if (!v) return;
+  call("send", v); $("input").value = "";
+});
+$("talk").onclick = () => call("talk");
+$("stage").addEventListener("click", () => call("talk"));
+$("stage").addEventListener("contextmenu", e => { e.preventDefault(); call("toggle_mini"); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { call("stop"); finishTyping(); }
+  else if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("input").focus(); }
+});
+// colour picker
+const SWATCHES = ["arc", "iron", "frost", "matrix", "stealth", "#ff3b3b", "#ff8a00", "#ffd60a", "#39ff14",
+                  "#00e5ff", "#2f6bff", "#ff2bd6"];
+function swatchHex(name) { return THEMES[name] ? THEMES[name].listening : name; }
+function markSwatch() {
+  for (const b of document.querySelectorAll("#swatches button")) b.classList.toggle("on", b.dataset.v === S.theme);
+  const hex = swatchHex(S.theme);
+  if (hex && hex.startsWith("#")) { $("colour-pick").value = hex; $("colour-text").value = hex; }
+}
+function chooseColour(v) {
+  const value = THEMES[v] ? v : cssColour(v);
+  if (!value) { $("colour-text").style.borderColor = "#ff5468"; return; }
+  $("colour-text").style.borderColor = "";
+  setTheme(value);       // show it straight away
+  call("theme", value);  // and tell JOEL to save it
+}
+for (const v of SWATCHES) {
+  const b = document.createElement("button"); b.type = "button"; b.dataset.v = v;
+  b.title = THEMES[v] ? v[0].toUpperCase() + v.slice(1) : v; b.style.background = swatchHex(v);
+  b.onclick = () => chooseColour(v);
+  $("swatches").appendChild(b);
+}
+$("colour-btn").onclick = e => { e.stopPropagation(); $("colour-pop").classList.toggle("open"); markSwatch(); };
+$("colour-pop").addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", () => $("colour-pop").classList.remove("open"));
+$("colour-pick").addEventListener("input", e => setTheme(e.target.value));       // live preview while dragging
+$("colour-pick").addEventListener("change", e => chooseColour(e.target.value));  // save when released
+$("colour-text").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); chooseColour(e.target.value); } });
+
+for (const [label, cmd] of QUICK) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = label;
+  b.onclick = () => cmd === "__mini" ? call("toggle_mini") : call("send", cmd);
+  $("chips").appendChild(b);
+}
+
+// ------------------------------------------------------------------ start
+renderCalendar(); renderStatus(); setAccent(); tickClock();
+setInterval(tickClock, 1000);
+requestAnimationFrame(frame);
+// live connection to JOEL (reconnects by itself if it drops)
+function connect() {
+  if (DEMO) return;
+  const es = new EventSource("/events?t=" + encodeURIComponent(TOKEN));
+  es.onmessage = e => { try { hud.push(JSON.parse(e.data)); } catch (err) { console.error(err); } };
+  es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(connect, 2000); };
+}
+connect();
+
+if (DEMO) {
+  hud.push([["theme", "arc"], ["info", { brain: "openai/gpt-oss-120b", ears: "whisper-large-v3", city: "London", wake: "HEY JOEL", weather: "24°C CLEAR SKY", speaker: "ALEX" }],
+    ["sys", "Neural core online: openai/gpt-oss-120b"], ["sys", "Wake word: offline detector (say \"Hey Joel\")"],
+    ["joel", "Good evening! Everything's up and running."],
+    ["you", "hey joel what's the weather like tonight"],
+    ["joel", "It's 24 degrees and clear in London right now, dropping to about 19 overnight. Perfect evening for a walk if you fancy one."],
+    ["you", "set a timer for 10 minutes for the pasta"],
+    ["joel", "Done — 10 minute pasta timer is running."],
+    ["reminders", [{ text: "pasta", kind: "timer", due: Date.now() / 1000 + 562 }, { text: "Focus session", kind: "focus", due: Date.now() / 1000 + 1430 }, { text: "Call Mum", kind: "reminder", due: Date.now() / 1000 + 7200 }]],
+    ["news", ["Markets close higher as tech stocks rally", "New study finds coral reefs recovering faster than expected", "City announces expanded metro line"]],
+    ["stats", { cpu: 23, memory: 61, battery: 78, charging: true }], ["state", "awake"]]);
+  let k = 0;
+  setInterval(() => { k++; hud.push([["stats", { cpu: 15 + 25 * Math.abs(Math.sin(k / 7)) + 8 * Math.random(), memory: 61, battery: 78, charging: true }]]); }, 1000);
+  setInterval(() => { const t = performance.now() / 1000; hud.push([["level", Math.max(0, 0.55 * Math.sin(t * 2.3) * Math.sin(t * 7.1) + 0.15 * Math.random())]]); }, 60);
+}
+</script>
+</body>
+</html>

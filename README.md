@@ -26,7 +26,7 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 
 ## Features
 
-| | |
+|Feature | What it does |
 |---|---|
 | 🎙️ **Hands-free** | Wake word ("Hey Joel"), click-to-talk, or typed commands. Interrupt him any time by speaking. |
 | 🧠 **Any AI brain** | 10+ providers plus local models, with automatic key rotation when one hits its limit. |

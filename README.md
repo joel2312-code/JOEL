@@ -14,6 +14,8 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 <img src="docs/images/hud.png" alt="The JOEL HUD: system stats, calendar and timers on the left, the glowing arc reactor in the centre, conversation on the right" width="860">
+<br><br>
+<img src="docs/images/JOEL.gif" alt="JOEL demo: booting up, changing the theme, and opening the news" width="860">
 
 </div>
 

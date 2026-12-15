@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Customisable Neural Activity panel:** a ⚙ button on the panel opens its settings: layout (Ring, Orbit, Web, Stars),
+  theme or spectrum colours, idle activity, spike speed, node size, and switches for labels, links, dust, trails
+  and cascades. Nodes can be shown or hidden, and you can add your own nodes that light up when a tool whose name
+  contains your words runs. Settings are saved in the HUD.
+- **Interactive neural graph:** hover a node to see its tool calls and the last tool it caught, click it to poke it,
+  drag it to move it (double-click snaps it back), and click the core to pulse every node.
+
 ## [2.0.2] - 2026-12-15
 
 ### Fixed

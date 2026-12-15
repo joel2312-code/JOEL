@@ -125,6 +125,30 @@ button { font: inherit; color: inherit; }
 .neural-foot { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: 0.16em; font-weight: 600; margin-top: 4px; }
 .neural-foot b { color: var(--accent); font-weight: 600; }
 .neural-foot span { color: var(--faint); font-family: var(--mono); letter-spacing: 0.06em; }
+.icon-btn.gear { width: 18px; height: 18px; }
+.icon-btn.gear svg { width: 11px; height: 11px; }
+.pop.neural-pop { width: 316px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.nrow { display: grid; grid-template-columns: 84px 1fr 40px; align-items: center; gap: 8px; padding: 4px 9px; font-size: 11.5px; color: var(--muted); }
+.nrow small { font: 10.5px var(--mono); color: var(--text); text-align: right; }
+.nrow input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.seg { grid-column: 2 / 4; display: flex; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); border-radius: 7px; padding: 2px; }
+.seg button { flex: 1; height: 22px; border: 0; border-radius: 5px; background: none; cursor: pointer; font: 600 10.5px var(--sans); color: var(--muted); }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: rgba(var(--accent-rgb), 0.24); color: var(--text); }
+.ntoggles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; padding: 4px 3px 2px; }
+.ntoggles .item { padding: 6px 7px; font-size: 11.5px; gap: 6px; }
+.nchips { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 9px 8px; }
+.nchip { height: 21px; padding: 0 8px; border-radius: 11px; cursor: pointer; font: 600 9.5px var(--sans); letter-spacing: 0.08em;
+  border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.12); color: var(--text); display: inline-flex; align-items: center; gap: 5px; }
+.nchip:hover { border-color: rgba(var(--accent-rgb), 0.6); }
+.nchip.off { background: none; border-color: rgba(255,255,255,0.1); color: var(--faint); text-decoration: line-through; }
+.nchip i { font-style: normal; font-size: 12px; opacity: 0.55; text-decoration: none; }
+.nchip i:hover { opacity: 1; color: var(--danger); }
+.nadd { display: grid; grid-template-columns: 74px 1fr auto; gap: 5px; padding: 0 9px 4px; align-items: center; }
+.nadd .field { height: 24px; font-size: 11px; }
+.nhint { font-size: 10.5px; color: var(--faint); line-height: 1.45; padding: 3px 9px 7px; }
+.nbtns { display: flex; gap: 6px; padding: 4px 9px 2px; }
+.nbtns .small-btn { justify-self: auto; }
 
 /* ------------------------------------------------------------------ centre */
 .center { grid-area: center; position: relative; display: flex; flex-direction: column; align-items: center; min-height: 0; min-width: 0; }
@@ -391,7 +415,7 @@ body.mini .backdrop::after { display: none; }
       <div id="timers"></div>
     </section>
     <section class="card neural" data-panel="neural">
-      <h2>NEURAL ACTIVITY <span id="spikes">0 SPIKES/S</span></h2>
+      <h2>NEURAL ACTIVITY <span id="spikes">0 SPIKES/S</span><button type="button" class="icon-btn gear" id="neural-gear" title="Customise the neural graph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></h2>
       <canvas id="neural"></canvas>
       <div class="neural-foot"><b id="neural-state">IDLE</b><span id="spike-total">0 TOTAL</span></div>
     </section>
@@ -460,6 +484,7 @@ body.mini .backdrop::after { display: none; }
 <div class="gutter" id="gutter-right" title="Drag to resize"></div>
 <div class="dim" id="dim"></div>
 <div class="pop" id="brain-pop"></div>
+<div class="pop neural-pop" id="neural-pop"></div>
 <div class="pop" id="menu-pop" style="width:330px">
   <h3>COLOUR</h3>
   <div class="swatches" id="swatches"></div>
@@ -823,8 +848,9 @@ const rgba = a => { const [r, g, b] = S.accent.map(Math.round); return `rgba(${r
 
 // ------------------------------------------------------------------ neural activity
 // Each node is a part of JOEL's "brain". Tools he uses fire spikes from the core to their node.
-const NODES = ["WEATHER", "SEARCH", "READ", "BROWSER", "VISION", "APPS", "SYSTEM", "MUSIC",
-               "CALENDAR", "MAIL", "VOICE", "TIME", "MEMORY", "WAKE", "KEYS", "EARS"];
+// The look is customisable (gear button) and saved in this browser; nodes can be poked, dragged and pulsed.
+const BASE_NODES = ["WEATHER", "SEARCH", "READ", "BROWSER", "VISION", "APPS", "SYSTEM", "MUSIC",
+                    "CALENDAR", "MAIL", "VOICE", "TIME", "MEMORY", "WAKE", "KEYS", "EARS"];
 const TOOL_NODES = [
   [/weather/, "WEATHER"], [/web_answer|search_web|news|headline|search_conversations/, "SEARCH"],
   [/look_at_screen|screenshot/, "VISION"], [/webpage|website|browser|youtube/, "BROWSER"],
@@ -837,26 +863,53 @@ const TOOL_NODES = [
   [/remember|forget|memor|note|history|backup|restore/, "MEMORY"], [/type_text|press_keys|copy_to/, "KEYS"],
   [/status|brightness|radio|power|sleep|lock|diagnos|tidy|disturb|theme|hud_mode/, "SYSTEM"],
 ];
-const N = { nodes: [], dust: [], spikes: [], glow: {}, times: [], total: 0, ambient: 0 };
+const NEURAL_KEY = "joel.neural.v1";
+const NS_DEFAULT = { layout: "ring", colours: "accent", ambient: 1, speed: 1, size: 1,
+                     labels: true, links: true, dust: true, trails: false, cascade: false,
+                     hidden: [], custom: [], pos: {} };
+const NS = Object.assign(JSON.parse(JSON.stringify(NS_DEFAULT)),
+  (() => { try { return JSON.parse(localStorage.getItem(NEURAL_KEY) || "{}"); } catch (e) { return {}; } })());
+function saveNeural() { try { localStorage.setItem(NEURAL_KEY, JSON.stringify(NS)); } catch (e) { /* storage blocked */ } }
+function allNodes() { return BASE_NODES.concat(NS.custom.map(c => c.name)); }
+function visibleNodes() { return allNodes().filter(n => !NS.hidden.includes(n)); }
+function customRegex(words) {
+  const parts = String(words).toLowerCase().split(/[\s,]+/).filter(Boolean).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return parts.length ? new RegExp(parts.join("|"), "i") : null;
+}
+
+const N = { dust: [], spikes: [], glow: {}, times: [], total: 0, ambient: 0, stats: {}, waves: [],
+            spin: 0, hover: null, drag: null, geo: null, cols: {} };
 (function makeDust() {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 46; i++) N.dust.push({ a: rnd() * Math.PI * 2, r: 0.18 + rnd() * 0.6, s: 0.6 + rnd() * 1.1, p: rnd() * 6 });
 })();
-function fire(node, strength = 1) {
-  if (!NODES.includes(node)) node = NODES[Math.floor(Math.random() * NODES.length)];
-  N.spikes.push({ node, t: 0, speed: 1.4 + Math.random() * 0.8, strength });
-  N.glow[node] = Math.max(N.glow[node] || 0, 0.35 * strength);
+// node = a node name, or null for "any visible node". from = null (the core) or a node name (cascades).
+function fire(node, strength = 1, from = null) {
+  const vis = visibleNodes();
   N.total++; N.times.push(performance.now());
-  if (N.spikes.length > 80) N.spikes.shift();
+  if (!vis.length) return;
+  if (node && !vis.includes(node)) { if (allNodes().includes(node)) return; node = null; }  // hidden: count it, don't draw it
+  if (!node) node = vis[Math.floor(Math.random() * vis.length)];
+  N.spikes.push({ node, from, t: 0, speed: 1.4 + Math.random() * 0.8, strength });
+  N.glow[node] = Math.max(N.glow[node] || 0, 0.35 * strength);
+  if (N.spikes.length > 120) N.spikes.shift();
 }
 function toolSpike(name) {
-  const hit = TOOL_NODES.find(([re]) => re.test(name));
+  const custom = NS.custom.find(c => { const re = customRegex(c.words); return re && re.test(name); });
+  const hit = custom ? [null, custom.name] : TOOL_NODES.find(([re]) => re.test(name));
   const node = hit ? hit[1] : null;
+  const st = N.stats[node || "CORE"] = N.stats[node || "CORE"] || { count: 0 };
+  st.count++; st.tool = name; st.at = Date.now();
   for (let i = 0; i < 3; i++) setTimeout(() => fire(node, 1.6), i * 90);
 }
 function stateSpike(state) {
   if (state === "awake") { fire("WAKE", 1.6); fire("EARS", 1.2); }
   if (state === "speaking") fire("VOICE", 1.4);
+}
+function poke(node) { for (let i = 0; i < 3; i++) setTimeout(() => fire(node, 1.5), i * 70); }
+function pulseAll() {
+  N.waves.push({ t: 0 });
+  visibleNodes().forEach((n, i) => setTimeout(() => fire(n, 1.15), i * 22));
 }
 function updateSpikeRate() {
   const now = performance.now();
@@ -864,13 +917,59 @@ function updateSpikeRate() {
   $("spikes").textContent = Math.round(N.times.length / 3) + " SPIKES/S";
   $("spike-total").textContent = N.total.toLocaleString() + " TOTAL";
 }
+function agoText(at) {
+  const s = Math.round((Date.now() - at) / 1000);
+  return s < 5 ? "just now" : s < 60 ? s + "s ago" : s < 3600 ? Math.round(s / 60) + "m ago" : Math.round(s / 3600) + "h ago";
+}
+// where every node sits this frame, which nodes are linked, and each node's colour
+function neuralLayout(w, h, dt) {
+  const cx = w / 2, cy = h / 2, R = Math.min(w * 0.31, h * 0.39);
+  if (NS.layout === "orbit" && !N.drag) N.spin = (N.spin + dt * 0.07) % (Math.PI * 2);
+  const spin = NS.layout === "orbit" ? N.spin : 0, cs = Math.cos(spin), sn = Math.sin(spin);
+  const vis = visibleNodes(), n = vis.length, P = {}, all = allNodes();
+  vis.forEach((name, i) => {
+    let nx, ny;
+    if (NS.pos[name]) [nx, ny] = NS.pos[name];
+    else if (NS.layout === "stars") {
+      const r = 0.3 + 0.72 * Math.sqrt((i + 0.5) / n), a = i * 2.39996 - Math.PI / 2;
+      nx = Math.cos(a) * r; ny = Math.sin(a) * r;
+    } else { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; nx = Math.cos(a); ny = Math.sin(a); }
+    P[name] = [cx + (nx * cs - ny * sn) * R, cy + (nx * sn + ny * cs) * R];
+  });
+  const E = [], adj = {}, seen = new Set();
+  const link = (a, b, draw) => {
+    if (a === b) return; const k = a < b ? a + "|" + b : b + "|" + a; if (seen.has(k)) return; seen.add(k);
+    (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); if (draw) E.push([a, b]);
+  };
+  if (NS.layout === "stars") {
+    for (const a of vis) {
+      const near = vis.filter(b => b !== a).sort((b, c) =>
+        Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]) - Math.hypot(P[c][0] - P[a][0], P[c][1] - P[a][1]));
+      near.slice(0, 2).forEach(b => link(a, b, true));
+    }
+  } else if (n > 1) {
+    for (let i = 0; i < n; i++) {
+      link(vis[i], vis[(i + 1) % n], NS.layout === "web");
+      if (NS.layout === "web" && n > 4) link(vis[i], vis[(i + 2) % n], true);
+    }
+  }
+  const baseHue = rgbHsl(S.accent)[0];
+  for (const name of vis) {
+    N.cols[name] = NS.colours === "spectrum"
+      ? hexRgb(hslHex(baseHue + (all.indexOf(name) / all.length) * 360, 0.85, 0.68)) : S.accent;
+  }
+  N.geo = { cx, cy, R, P, E, adj, vis };
+  return N.geo;
+}
+const ncol = (name, a) => { const [r, g, b] = (N.cols[name] || S.accent).map(Math.round); return `rgba(${r},${g},${b},${a})`; };
 function drawNeural(dt) {
   const c = $("neural"); if (!c.clientWidth || !c.clientHeight) return;
-  const ctx = fit(c), w = c.clientWidth, h = c.clientHeight, cx = w / 2, cy = h / 2;
-  const R = Math.min(w * 0.31, h * 0.39);
+  const ctx = fit(c), w = c.clientWidth, h = c.clientHeight;
   ctx.clearRect(0, 0, w, h);
+  const { cx, cy, R, P, E, adj, vis } = neuralLayout(w, h, dt);
+  const sz = NS.size, hov = N.hover;
   // background activity: calm when idle, busy when thinking, ears follow the microphone
-  const rate = { thinking: 9, speaking: 4, awake: 3, booting: 6 }[S.state] ?? 1.6;
+  const rate = ({ thinking: 9, speaking: 4, awake: 3, booting: 6 }[S.state] ?? 1.6) * NS.ambient;
   N.ambient += dt * rate;
   while (N.ambient > 1) {
     N.ambient -= 1;
@@ -878,50 +977,269 @@ function drawNeural(dt) {
     fire(pick, 0.55);
   }
   if (S.levelSmooth > 0.12 && Math.random() < dt * 10 * S.levelSmooth) fire("EARS", 0.9);
-  const pos = (i, r = R) => { const a = -Math.PI / 2 + (i / NODES.length) * Math.PI * 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
-  // faint links and neurons
-  ctx.lineWidth = 1;
-  NODES.forEach((n, i) => { const [x, y] = pos(i); ctx.strokeStyle = rgba(0.06); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke(); });
   const t = performance.now() / 1000;
-  for (const d of N.dust) {
-    const x = cx + Math.cos(d.a + t * 0.02) * d.r * R, y = cy + Math.sin(d.a + t * 0.02) * d.r * R;
-    ctx.fillStyle = rgba(0.12 + 0.1 * Math.sin(t * d.s + d.p)); ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
+  // shockwaves from clicking the core
+  for (const wv of N.waves) wv.t += dt * 1.3;
+  N.waves = N.waves.filter(wv => wv.t < 1);
+  for (const wv of N.waves) {
+    ctx.strokeStyle = rgba(0.55 * (1 - wv.t)); ctx.lineWidth = 2 * (1 - wv.t) + 0.5;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.25 * (1 - Math.pow(1 - wv.t, 2)), 0, Math.PI * 2); ctx.stroke();
   }
-  // spikes travelling out from the core
-  for (const s of N.spikes) s.t += dt * s.speed;
+  // faint links
+  ctx.lineWidth = 1;
+  if (NS.links) {
+    for (const n of vis) {
+      const [x, y] = P[n]; ctx.strokeStyle = n === hov ? ncol(n, 0.3) : rgba(0.06);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+    }
+    for (const [a, b] of E) {
+      const lit = a === hov || b === hov;
+      ctx.strokeStyle = lit ? rgba(0.22) : rgba(0.07);
+      ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke();
+    }
+  }
+  if (NS.dust) {
+    for (const d of N.dust) {
+      const x = cx + Math.cos(d.a + t * 0.02) * d.r * R, y = cy + Math.sin(d.a + t * 0.02) * d.r * R;
+      ctx.fillStyle = rgba(0.12 + 0.1 * Math.sin(t * d.s + d.p)); ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // spikes travelling out from the core (or hopping between nodes when cascades are on)
+  for (const s of N.spikes) s.t += dt * s.speed * NS.speed;
+  const born = [];
   N.spikes = N.spikes.filter(s => {
-    if (s.t >= 1) { N.glow[s.node] = Math.min(1, (N.glow[s.node] || 0) + 0.5 * s.strength); return false; }
-    const i = NODES.indexOf(s.node), [x, y] = pos(i), e = 1 - Math.pow(1 - s.t, 2);
-    const px = cx + (x - cx) * e, py = cy + (y - cy) * e;
+    const to = P[s.node], from = s.from ? P[s.from] : [cx, cy];
+    if (!to || !from) return false;
+    if (s.t >= 1) {
+      N.glow[s.node] = Math.min(1, (N.glow[s.node] || 0) + 0.5 * s.strength);
+      const nb = adj[s.node];
+      if (NS.cascade && nb && nb.length && s.strength > 0.45 && Math.random() < 0.5)
+        born.push({ node: nb[Math.floor(Math.random() * nb.length)], from: s.node, t: 0, speed: 1.6 + Math.random() * 0.6, strength: s.strength * 0.6 });
+      return false;
+    }
+    const ease = k => 1 - Math.pow(1 - k, 2), e = ease(s.t);
+    const px = from[0] + (to[0] - from[0]) * e, py = from[1] + (to[1] - from[1]) * e;
+    if (NS.trails) {
+      const e2 = ease(Math.max(0, s.t - 0.3)), qx = from[0] + (to[0] - from[0]) * e2, qy = from[1] + (to[1] - from[1]) * e2;
+      const lg = ctx.createLinearGradient(qx, qy, px, py);
+      lg.addColorStop(0, ncol(s.node, 0)); lg.addColorStop(1, ncol(s.node, 0.75 * Math.min(1, s.strength)));
+      ctx.strokeStyle = lg; ctx.lineWidth = 1.8 * s.strength; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(px, py); ctx.stroke(); ctx.lineWidth = 1;
+    } else {
+      ctx.strokeStyle = ncol(s.node, 0.25 * s.strength); ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(px, py); ctx.stroke();
+    }
     const g = ctx.createRadialGradient(px, py, 0, px, py, 5 * s.strength);
-    g.addColorStop(0, rgba(0.95)); g.addColorStop(1, rgba(0));
+    g.addColorStop(0, ncol(s.node, 0.95)); g.addColorStop(1, ncol(s.node, 0));
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 5 * s.strength, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = rgba(0.25 * s.strength); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
     return true;
   });
+  N.spikes.push(...born);
   // nodes and labels
   ctx.font = "600 7.5px " + getComputedStyle(document.body).getPropertyValue("--sans");
   ctx.textBaseline = "middle";
-  NODES.forEach((n, i) => {
+  for (const n of vis) {
     const glow = N.glow[n] || 0; N.glow[n] = Math.max(0, glow - dt * 0.9);
-    const [x, y] = pos(i), r = 4 + glow * 2.5;
-    if (glow > 0.02) { const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3); g.addColorStop(0, rgba(0.5 * glow)); g.addColorStop(1, rgba(0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = rgba(0.25 + glow * 0.7); ctx.strokeStyle = rgba(0.55 + glow * 0.45); ctx.lineWidth = 1.2;
+    const [x, y] = P[n], isHov = n === hov, r = (4 + glow * 2.5 + (isHov ? 1.5 : 0)) * sz;
+    if (glow > 0.02 || isHov) {
+      const gl = Math.max(glow, isHov ? 0.5 : 0);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3); g.addColorStop(0, ncol(n, 0.5 * gl)); g.addColorStop(1, ncol(n, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = ncol(n, 0.25 + glow * 0.7); ctx.strokeStyle = ncol(n, 0.55 + glow * 0.45); ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    const ang = -Math.PI / 2 + (i / NODES.length) * Math.PI * 2, ca = Math.cos(ang), sa = Math.sin(ang);
+    if (NS.pos[n]) { ctx.fillStyle = ncol(n, 0.9); ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill(); }  // moved by hand
+    if (!NS.labels && !isHov && glow < 0.5) continue;
+    const dx = x - cx, dy = y - cy, dl = Math.hypot(dx, dy) || 1, ca = dx / dl, sa = dl < 2 ? 1 : dy / dl;
     ctx.textAlign = ca > 0.35 ? "left" : ca < -0.35 ? "right" : "center";
-    ctx.fillStyle = glow > 0.2 ? rgba(0.95) : "rgba(143,139,176,0.75)";
-    ctx.fillText(n, x + ca * 9, y + sa * (Math.abs(ca) > 0.35 ? 9 : 11));
-  });
+    ctx.fillStyle = isHov || glow > 0.2 ? ncol(n, 0.95) : "rgba(143,139,176,0.75)";
+    const off = r + 5;
+    ctx.fillText(n, x + ca * off, y + sa * (Math.abs(ca) > 0.35 ? off : off + 2));
+  }
   // the core
   const pulse = { thinking: 0.35, speaking: 0.25 }[S.state] ? 0.5 + 0.5 * Math.sin(t * 8) : 0;
-  const cr = 6 + pulse * 2;
+  const cr = (6 + pulse * 2 + (hov === "CORE" ? 1.5 : 0)) * sz;
   const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr * 3);
-  g.addColorStop(0, rgba(0.55)); g.addColorStop(1, rgba(0));
+  g.addColorStop(0, rgba(hov === "CORE" ? 0.75 : 0.55)); g.addColorStop(1, rgba(0));
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, cr * 3, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = rgba(0.9); ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
   ctx.textAlign = "center"; ctx.fillStyle = "rgba(143,139,176,0.75)"; ctx.fillText("CORE", cx, cy + cr + 9);
+  if (hov && !(N.drag && N.drag.moved)) drawNeuralTip(ctx, w, h);
 }
+function drawNeuralTip(ctx, w, h) {
+  const g = N.geo, name = N.hover, isCore = name === "CORE";
+  if (!isCore && !g.P[name]) { N.hover = null; return; }
+  const [x, y] = isCore ? [g.cx, g.cy] : g.P[name], st = N.stats[name];
+  const lines = isCore
+    ? [`${N.total.toLocaleString()} spikes so far`, st ? `unmatched tool: ${st.tool}` : "", "click to pulse every node"]
+    : [st ? `${st.count} tool call${st.count === 1 ? "" : "s"} · ${agoText(st.at)}` : "no tool calls yet",
+       st ? `last: ${st.tool}` : "", "click: poke · drag: move" + (NS.pos[name] ? " · dbl-click: snap back" : "")];
+  const rows = [name].concat(lines.filter(Boolean));
+  const sans = getComputedStyle(document.body).getPropertyValue("--sans");
+  ctx.font = "600 9px " + sans;
+  let tw = 0;
+  rows.forEach((r, i) => { ctx.font = (i ? "500 8.5px " : "700 9px ") + sans; tw = Math.max(tw, ctx.measureText(r).width); });
+  const bw = tw + 16, bh = rows.length * 12 + 9;
+  let bx = x + 12, by = y - bh - 8;
+  if (bx + bw > w - 4) bx = x - bw - 12;
+  if (bx < 4) bx = 4;
+  if (by < 4) by = y + 12;
+  if (by + bh > h - 4) by = h - bh - 4;
+  roundRect(ctx, bx, by, bw, bh, 6);
+  ctx.fillStyle = "rgba(20,18,41,0.94)"; ctx.fill();
+  ctx.strokeStyle = rgba(0.35); ctx.lineWidth = 1; ctx.stroke();
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  rows.forEach((r, i) => {
+    ctx.font = (i ? "500 8.5px " : "700 9px ") + sans;
+    ctx.fillStyle = i === 0 ? (isCore ? rgba(0.95) : ncol(name, 0.95)) : i === rows.length - 1 ? "rgba(143,139,176,0.7)" : "rgba(236,233,255,0.85)";
+    ctx.fillText(r, bx + 8, by + 10 + i * 12);
+  });
+}
+
+// mouse: hover for info, click a node to poke it, drag to move it, click the core to pulse everything
+function neuralPoint(e) {
+  const c = $("neural"), r = c.getBoundingClientRect(), z = L.zoom / 100;
+  if (z === 1 || Math.abs(r.width - c.clientWidth) > 1) { const s = r.width / c.clientWidth || 1; return [(e.clientX - r.left) / s, (e.clientY - r.top) / s]; }
+  return [e.clientX / z - r.left, e.clientY / z - r.top];   // older engines: rect is unzoomed
+}
+function neuralHit(x, y) {
+  const g = N.geo; if (!g) return null;
+  let best = null, bd = Infinity;
+  for (const n of g.vis) { const d = Math.hypot(g.P[n][0] - x, g.P[n][1] - y); if (d < bd) { bd = d; best = n; } }
+  if (best && bd < Math.max(11, 9 * NS.size)) return best;
+  if (Math.hypot(g.cx - x, g.cy - y) < 14 * NS.size) return "CORE";
+  return null;
+}
+(function neuralInput() {
+  const c = $("neural");
+  c.addEventListener("mousemove", e => {
+    if (N.drag) return;
+    const [x, y] = neuralPoint(e); N.hover = neuralHit(x, y);
+    c.style.cursor = N.hover ? (N.hover === "CORE" ? "pointer" : "grab") : "default";
+  });
+  c.addEventListener("mouseleave", () => { if (!N.drag) N.hover = null; });
+  c.addEventListener("mousedown", e => {
+    if (e.button !== 0) return;
+    const [x, y] = neuralPoint(e), hit = neuralHit(x, y); if (!hit) return;
+    e.preventDefault();
+    N.drag = { node: hit, x, y, moved: false };
+    const move = ev => {
+      const d = N.drag, [mx, my] = neuralPoint(ev);
+      if (!d.moved && Math.hypot(mx - d.x, my - d.y) < 4) return;
+      if (d.node === "CORE") return;
+      d.moved = true; c.style.cursor = "grabbing";
+      const g = N.geo; let nx = (mx - g.cx) / g.R, ny = (my - g.cy) / g.R;
+      const rr = Math.hypot(nx, ny), lim = 1.35; if (rr > lim) { nx *= lim / rr; ny *= lim / rr; }
+      const s = NS.layout === "orbit" ? -N.spin : 0;
+      NS.pos[d.node] = [nx * Math.cos(s) - ny * Math.sin(s), nx * Math.sin(s) + ny * Math.cos(s)];
+    };
+    const up = () => {
+      removeEventListener("mousemove", move); removeEventListener("mouseup", up);
+      const d = N.drag; N.drag = null;
+      c.style.cursor = N.hover ? (N.hover === "CORE" ? "pointer" : "grab") : "default";
+      if (d.moved) { saveNeural(); return; }
+      if (d.node === "CORE") pulseAll(); else poke(d.node);
+    };
+    addEventListener("mousemove", move); addEventListener("mouseup", up);
+  });
+  c.addEventListener("dblclick", e => {
+    const [x, y] = neuralPoint(e), hit = neuralHit(x, y);
+    if (hit && hit !== "CORE" && NS.pos[hit]) { delete NS.pos[hit]; saveNeural(); }
+  });
+})();
+
+// customise popover (gear button on the card)
+function renderNeuralMenu() {
+  const pop = $("neural-pop"), scroll = pop.scrollTop; pop.innerHTML = "";
+  const redo = () => { saveNeural(); renderNeuralMenu(); };
+  const add = node => (pop.appendChild(node), node);
+  add(el("h3", null, "NEURAL ACTIVITY"));
+  const seg = (label, key, opts) => {
+    const row = add(el("div", "nrow")); row.appendChild(el("span", null, label));
+    const g = el("div", "seg"); row.appendChild(g);
+    for (const [v, txt, tip] of opts) {
+      const b = el("button", NS[key] === v ? "on" : "", txt); b.type = "button"; if (tip) b.title = tip;
+      b.onclick = () => { NS[key] = v; if (key === "layout") N.spin = 0; redo(); };
+      g.appendChild(b);
+    }
+  };
+  const slider = (label, key, min, max, step, fmt) => {
+    const row = add(el("div", "nrow")); row.appendChild(el("span", null, label));
+    const inp = document.createElement("input"); inp.type = "range"; inp.min = min; inp.max = max; inp.step = step; inp.value = NS[key];
+    const out = el("small", null, fmt(NS[key]));
+    inp.oninput = () => { NS[key] = +inp.value; out.textContent = fmt(NS[key]); saveNeural(); };
+    row.append(inp, out);
+  };
+  const pct = v => Math.round(v * 100) + "%";
+  seg("Layout", "layout", [["ring", "Ring"], ["orbit", "Orbit", "Slowly rotates"], ["web", "Web", "Neighbours are wired together"], ["stars", "Stars", "Constellation"]]);
+  seg("Colours", "colours", [["accent", "Theme"], ["spectrum", "Spectrum", "Every node gets its own colour"]]);
+  slider("Idle activity", "ambient", 0, 3, 0.05, v => v === 0 ? "off" : pct(v));
+  slider("Spike speed", "speed", 0.3, 3, 0.05, pct);
+  slider("Node size", "size", 0.6, 2, 0.05, pct);
+  const tg = add(el("div", "ntoggles"));
+  for (const [label, key, tip] of [["Labels", "labels", "Off: names show on hover"], ["Links", "links"], ["Dust", "dust"],
+                                   ["Trails", "trails", "Spikes leave comet tails"], ["Cascades", "cascade", "Spikes can hop on to neighbouring nodes"]]) {
+    const b = el("button", "item toggle"); b.type = "button"; if (tip) b.title = tip;
+    b.innerHTML = '<span class="chk"></span><span></span>';
+    b.children[0].textContent = NS[key] ? "●" : "○"; b.children[1].textContent = label;
+    b.onclick = () => { NS[key] = !NS[key]; redo(); };
+    tg.appendChild(b);
+  }
+  add(el("hr"));
+  add(el("h3", null, "NODES — CLICK TO SHOW / HIDE"));
+  const chips = add(el("div", "nchips"));
+  for (const n of allNodes()) {
+    const custom = NS.custom.find(c => c.name === n), off = NS.hidden.includes(n);
+    const b = el("button", "nchip" + (off ? " off" : ""), n); b.type = "button";
+    b.title = custom ? "Matches: " + custom.words : off ? "Show " + n : "Hide " + n;
+    b.onclick = () => { NS.hidden = off ? NS.hidden.filter(x => x !== n) : NS.hidden.concat(n); redo(); };
+    if (custom) {
+      const x = el("i", null, "×"); x.title = "Delete this node";
+      x.onclick = ev => { ev.stopPropagation(); NS.custom = NS.custom.filter(c => c.name !== n);
+        NS.hidden = NS.hidden.filter(h => h !== n); delete NS.pos[n]; redo(); };
+      b.appendChild(x);
+    }
+    chips.appendChild(b);
+  }
+  const addRow = add(el("div", "nadd"));
+  const nm = el("input", "field"); nm.placeholder = "NAME"; nm.maxLength = 10; nm.spellcheck = false;
+  const words = el("input", "field"); words.placeholder = "tool words, e.g. spotify, volume"; words.spellcheck = false;
+  const go = el("button", "small-btn", "Add"); go.type = "button";
+  const addNode = () => {
+    const name = nm.value.trim().toUpperCase().replace(/[^A-Z0-9 _-]/g, "");
+    if (!name || allNodes().includes(name)) { nm.style.borderColor = "#ff5468"; nm.focus(); return; }
+    if (!customRegex(words.value)) { words.style.borderColor = "#ff5468"; words.focus(); return; }
+    NS.custom.push({ name, words: words.value.trim() }); redo(); fire(name, 1.6);
+  };
+  go.onclick = addNode;
+  for (const i of [nm, words]) i.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addNode(); } });
+  addRow.append(nm, words, go);
+  add(el("div", "nhint", "Your own node lights up when a tool whose name contains one of those words runs. Hover a node to see the last tool it caught."));
+  add(el("hr"));
+  const btns = add(el("div", "nbtns"));
+  const snap = el("button", "small-btn", "Snap nodes back"); snap.type = "button";
+  snap.onclick = () => { NS.pos = {}; redo(); };
+  const reset = el("button", "small-btn", "Reset look"); reset.type = "button"; reset.title = "Keeps your own nodes";
+  reset.onclick = () => { const custom = NS.custom; Object.assign(NS, JSON.parse(JSON.stringify(NS_DEFAULT)), { custom }); redo(); };
+  const pulse = el("button", "small-btn", "Pulse"); pulse.type = "button"; pulse.onclick = pulseAll;
+  btns.append(snap, reset, pulse);
+  add(el("div", "nhint", "On the graph: click a node to poke it, drag it anywhere, double-click to snap it back, click the core to pulse."));
+  pop.scrollTop = scroll;
+  if (pop.classList.contains("open")) placeNeuralPop();
+}
+// open beside the card (not over it) so changes can be watched live
+function placeNeuralPop() {
+  const pop = $("neural-pop"), card = $("neural-gear").closest(".card"), r = card.getBoundingClientRect();
+  const z = Math.abs(r.width - card.offsetWidth) > 1 ? 1 : L.zoom / 100;   // older engines report unzoomed rects
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let left = r.right * z + 10;
+  if (card.classList.contains("full") || left + pw > innerWidth - 8) left = r.right * z - pw - 10;
+  pop.style.left = Math.max(8, Math.min(innerWidth - pw - 8, left)) + "px";
+  pop.style.top = Math.max(8, Math.min(innerHeight - ph - 8, r.top * z)) + "px";
+}
+$("neural-gear").onclick = e => {
+  e.stopPropagation(); renderNeuralMenu(); openPop($("neural-pop"), $("neural-gear"), "left");
+  if ($("neural-pop").classList.contains("open")) placeNeuralPop();
+};
 
 // ------------------------------------------------------------------ reactor
 let last = performance.now(), phase = 0, energy = 0.3, boot = 0;

@@ -6,6 +6,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-15
+
+### Fixed
+- If Ollama or LM Studio was the brain but wasn't installed or running, every reply was "My offline brain isn't
+  running". JOEL now checks whether they're running (at least every 30 seconds) and switches to the next brain
+  automatically: at startup, mid-conversation, or when you ask for one that isn't there. He goes back to it once
+  it's running again.
+
+### Changed
+- Ollama and LM Studio are added to the end of the key rotation as a last-resort backup, used only while running.
+
 ## [2.0.1] - 2026-12-15
 
 ### Fixed

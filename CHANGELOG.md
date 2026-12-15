@@ -1,13 +1,60 @@
 # Changelog
 
 All notable changes to this project are documented here.
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-15
+
+### Added
+- **Reliability (Windows + Mac):** `supervisor.py` restarts JOEL after a crash (3 times in 10 minutes, then a
+  message), adds a tray / menu-bar icon (Restart, Open log, Start at login, Quit), makes a daily backup
+  (newest 14, no keys or cookies) and trims logs over 5 MB. The Mac app now starts through a compiled launcher
+  so macOS grants permissions to JOEL rather than /bin/bash.
+- **Safety:** native approval dialogs (default Don't Allow, 60-second timeout) with an approvals log; secrets
+  filter for memory and typing; blocked apps (settings, password managers, terminals, code editors);
+  prompt-injection guard; cleaned, length-limited dialog text; phone access LAN-only with lockout.
+- **Memory:** meaning-based recall (local MiniLM model, word matching until it's ready), duplicate skipping,
+  suggestions from things mentioned in passing (saved only when accepted), Memory panel, `recall_memory` tool.
+- **Dashboard:** resizable and foldable panels, full-screen panels (double-click a title), saved layout,
+  Menu › Sizes, Settings panel (saved in data/settings.json), Diagnostics with permission buttons, Model tests,
+  Approvals log, 7-step first-run guide, voice and microphone on/off, daily token limit (warn / ask / stop).
+- **Brains:** NVIDIA NIM provider; LM Studio as an offline backup alongside Ollama; switching tests the model first.
+- **Abilities:** file actions with undo, watched-folder rules, Excel and Word (read, create, edit, format, undo),
+  web page reading, JOEL's own Playwright browser, app control via Accessibility / UI Automation, dark mode,
+  Obsidian vault (search, read, save with approval, Markdown copies of chats and memory), and on a Mac
+  Apple Notes, Reminders and Messages.
+- **Full macOS support** (`macos.py`): window, tab and app control, keyboard shortcuts and typing, selected text,
+  screen vision, live CPU/memory/battery, brightness, Wi-Fi/Bluetooth, lock, shut down/restart with cancel,
+  Spotify/Music controls, iCloud Drive folders, single-instance lock and Mac-friendly messages.
+- Mac launchers: `install_mac.command`, `run_joel.command`, `set_api_key.command`, `connect_accounts.command`,
+  `update_joel.command`, `add_to_startup_mac.command`/`remove_from_startup_mac.command` and `make_mac_app.sh`
+  (builds `~/Applications/JOEL.app` with the microphone permission text macOS requires).
+- **New HUD design**: violet theme, Neural Activity panel (lights up whichever skill JOEL is using), Notes panel,
+  Brain picker with response time, daily token counter, phone companion QR code, Menu (colours and shortcuts),
+  and new quick buttons (Explain this, New conversation).
+- `TEMPERATURE_UNIT` ("C"/"F") and `DAILY_TOKEN_BUDGET` settings in `config.py`.
+- Bug-report and feature-request issue forms, a pull-request template, and an animated demo in the README.
+
+### Changed
+- README, `SECURITY.md` and the User Guide describe the new features, the macOS support and the safety rules.
+- README Features table now has a header row; Linux/macOS launch commands use `bash` so they work without the
+  executable bit (GitHub's web upload drops it).
+
+### Fixed
+- HTTPS failed on python.org's Mac Python (missing certificates); `certifi` is now used automatically.
+- The phone companion crashed when opened (it read a conversation log JOEL never kept).
+- The Mac installer now finds Python 3.10+ even when the built-in 3.9 comes first, and no longer requires Homebrew.
+
+## [1.0.0] - 2026-12-14
+
+First public release.
+
 ### Added
 - README with screenshot, provider table, platform matrix and architecture diagram.
-- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, issue and pull-request templates.
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`.
 - Offline repository-health tests (`tests/`) and a GitHub Actions workflow that runs them on Linux and Windows.
 - `.editorconfig` and `pyproject.toml` (lint configuration).
 
@@ -16,3 +63,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - macOS/Linux installer still installed offline Whisper, which the Windows installer and `config.py` had dropped.
 - `companion.py` read a `COMPANION_PORT` setting that didn't exist; it now defaults to port 8765.
 - Removed unused imports in `skills.py` and `joel.py`.
+
+[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/joel2312-code/JOEL/compare/v1.0.0...v2.0.0
+[1.0.0]: https://github.com/joel2312-code/JOEL/releases/tag/v1.0.0

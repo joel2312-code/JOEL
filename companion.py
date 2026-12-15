@@ -1,12 +1,18 @@
 """
 Phone companion: a tiny web page on your home Wi-Fi so you can send JOEL commands from your phone.
-Every request needs the secret code in the address, so other people on the network can't use it.
+
+Off until you click "Show QR" in the HUD. Every request needs the secret key in the address (scan the QR
+code to pair), only devices on your own network are answered, and after 5 wrong keys a device is locked
+out for 15 minutes (30 wrong keys from anywhere close the companion until JOEL restarts). Anything risky a
+phone asks for still needs your approval on the computer.
 """
 
 import json
 import secrets
 import socket
+import ipaddress
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -64,17 +70,41 @@ def start(joel):
         code = secrets.token_urlsafe(9)
         features.save_setting("companion_code", code)
 
+    failures, locked, total = {}, {}, [0]
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
+        def _deny(self, code_, text):
+            self.send_response(code_)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(text.encode())
+            return False
+
         def _authorised(self):
-            given = parse_qs(urlparse(self.path).query).get("code", [""])[0]
-            if not secrets.compare_digest(given, code):
-                self.send_response(403)
-                self.end_headers()
-                self.wfile.write(b"Wrong or missing code.")
-                return False
+            ip = self.client_address[0]
+            try:
+                address = ipaddress.ip_address(ip)
+                local = address.is_private or address.is_loopback or address.is_link_local
+            except ValueError:
+                local = False
+            if not local:
+                return self._deny(403, "Only devices on your own network can use JOEL.")
+            if locked.get(ip, 0) > time.time() or total[0] >= 30:
+                return self._deny(429, "Too many wrong keys - try again later.")
+            given = parse_qs(urlparse(self.path).query).get("code", [""])[0][:100]
+            if not secrets.compare_digest(given.encode(), code.encode()):
+                failures[ip] = failures.get(ip, 0) + 1
+                total[0] += 1
+                if failures[ip] >= 5:
+                    locked[ip], failures[ip] = time.time() + 900, 0
+                    print(f"[companion] Locked out {ip} for 15 minutes after 5 wrong keys.")
+                if total[0] >= 30:
+                    print("[companion] Too many wrong keys - phone access is closed until JOEL restarts.")
+                return self._deny(403, "Wrong or missing key. Scan the QR code in JOEL's HUD.")
+            failures.pop(ip, None)
             return True
 
         def _send(self, body, kind="application/json"):
@@ -98,17 +128,25 @@ def start(joel):
         def do_POST(self):
             if not self._authorised() or urlparse(self.path).path != "/api/command":
                 return
-            length = min(int(self.headers.get("Content-Length", 0)), 4000)
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+            except ValueError:
+                length = 0
+            if length > 4000:
+                self._deny(413, "Too long.")
+                return
+            length = max(0, length)
             try:
                 text = str(json.loads(self.rfile.read(length) or b"{}").get("text", ""))[:500]
             except ValueError:
                 text = ""
             if text.strip():
+                print(f"[companion] Phone: {text[:120]}")
                 joel.type_command(text)
             self._send(json.dumps({"ok": True}))
 
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://{local_ip()}:{PORT}/?code={code}"
-    print(f"[companion] Open this on your phone (same Wi-Fi): {url}")
+    print(f"[companion] Phone access is on at http://{local_ip()}:{PORT} (scan the QR code in the HUD to pair).")
     return url

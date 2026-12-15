@@ -22,8 +22,10 @@ from collections import Counter
 from pathlib import Path
 
 import config
+import macos
 
 SYSTEM = platform.system()
+IS_MAC = SYSTEM == "Darwin"
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 DATA.mkdir(exist_ok=True)
@@ -254,9 +256,27 @@ KEY_NAMES.update({f"f{i}": 0x6F + i for i in range(1, 13)})
 
 
 def press_keys(keys, times=1):
-    """Press a shortcut in the user's window, e.g. 'ctrl+b', 'f5', 'right', 'ctrl+shift+n', 'alt+tab'."""
+    """Press a shortcut in the user's window, e.g. 'ctrl+b', 'f5', 'right', 'ctrl+shift+n', 'alt+tab'.
+    On a Mac use 'cmd+b' etc.; 'win'/'windows' also mean Command there."""
+    if IS_MAC:
+        import features
+        parts = [p.strip().lower() for p in re.split(r"\s*\+\s*", keys) if p.strip()]
+        if not parts:
+            return "Which keys should I press?"
+        if parts == ["alt", "tab"] or parts == ["cmd", "tab"]:
+            parts = ["cmd", "tab"]
+        try:
+            macos.key_action(parts)  # check the keys before touching anything
+            features._focus_user_window()
+            time.sleep(0.15)
+            macos.press(parts, max(1, min(50, int(times))))
+        except (ValueError, PermissionError) as error:
+            return str(error)
+        except Exception as error:
+            return f"macOS wouldn't press that ({str(error)[:120]})."
+        return f"Pressed {keys}" + (f" {times} times." if int(times) > 1 else ".")
     if SYSTEM != "Windows":
-        return "Keyboard shortcuts are only supported on Windows in this version."
+        return "Keyboard shortcuts are only supported on Windows and macOS in this version."
     import ctypes
     import features
     codes = []
@@ -355,8 +375,17 @@ def power_action(action, confirmed=False):
                 "logoff": ["shutdown", "/l"], "cancel": ["shutdown", "/a"]}
     if action not in commands:
         return "Unknown power action."
+    if IS_MAC:
+        if action != "cancel" and not confirmed:
+            return f"Not done: ask the user to confirm they want to {action}, then call again with confirmed=true."
+        if action == "cancel":
+            return "Cancelled - your Mac will stay on." if macos.power("cancel") else "There was no shutdown or restart to cancel."
+        macos.power(action)
+        return {"shutdown": "Shutting down in one minute. Say 'cancel the shutdown' to stop it.",
+                "restart": "Restarting in one minute. Say 'cancel the restart' to stop it.",
+                "logoff": "Logging you out. macOS will ask you to save anything open."}[action]
     if SYSTEM != "Windows":
-        return "Power actions are only supported on Windows in this version."
+        return "Power actions are only supported on Windows and macOS in this version."
     if action != "cancel" and not confirmed:
         return f"Not done: ask the user to confirm they want to {action}, then call again with confirmed=true."
     result = subprocess.run(commands[action], capture_output=True, text=True, creationflags=NO_WINDOW)
@@ -383,8 +412,13 @@ Write-Output (Await ($radio.SetStateAsync('__STATE__')) ([Windows.Devices.Radios
 
 
 def set_radio(kind, state):
+    if IS_MAC:
+        on = str(state).lower() in ("on", "true", "1", "enable")
+        if kind.lower().replace("-", "") in ("wifi", "wlan", "wireless"):
+            return macos.set_wifi(on)
+        return macos.set_bluetooth(on)
     if SYSTEM != "Windows":
-        return "Only supported on Windows in this version."
+        return "Only supported on Windows and macOS in this version."
     kind = "WiFi" if kind.lower().replace("-", "") in ("wifi", "wlan", "wireless") else "Bluetooth"
     state = "On" if str(state).lower() in ("on", "true", "1", "enable") else "Off"
     result = _powershell(RADIO_SCRIPT.replace("__KIND__", kind).replace("__STATE__", state))
@@ -403,7 +437,11 @@ def do_not_disturb():
         os.startfile("ms-settings:notifications")  # noqa: E1101
         return ("Opened notification settings - Windows doesn't let apps flip Do Not Disturb directly, so "
                 "switch it on at the top there (or click the bell in the bottom-right corner).")
-    return "Only supported on Windows in this version."
+    if IS_MAC:
+        macos.open_settings("focus")
+        return ("Opened Focus settings - macOS doesn't let apps switch Do Not Disturb on directly, so turn it on "
+                "there, or click Control Centre in the top-right corner and choose Focus.")
+    return "Only supported on Windows and macOS in this version."
 
 
 # ====================================================================== CALENDAR (ADD EVENT)
@@ -478,6 +516,18 @@ def send_whatsapp(to, message, confirmed=False):
                 ctypes.windll.user32.keybd_event(0x0D, 0, 0, 0)
                 ctypes.windll.user32.keybd_event(0x0D, 0, 2, 0)
                 return f"Sent to {name} on WhatsApp."
+    if IS_MAC:
+        try:
+            for _ in range(16):  # wait for WhatsApp to come to the front with the chat, then press Return
+                time.sleep(0.5)
+                front = macos.osa('tell application "System Events" to name of first application '
+                                  'process whose frontmost is true', timeout=5)
+                if "whatsapp" in front.lower():
+                    time.sleep(1.5)
+                    macos.press(["return"])
+                    return f"Sent to {name} on WhatsApp."
+        except Exception:
+            pass
     return f"Opened WhatsApp with the message to {name} - press Enter to send it."
 
 
@@ -521,34 +571,32 @@ def news_headlines(count=5):
 
 # =========================================================================== BACKUP/RESTORE
 def _backup_folder():
-    import desktop
-    documents = next((r for r in desktop.personal_folders() if r.name == "Documents"), Path.home() / "Documents")
-    folder = documents / "JOEL Backups"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+    import maintenance
+    return maintenance.backup_folder()
 
 
 def backup_joel():
-    target = _backup_folder() / f"JOEL backup {datetime.datetime.now():%Y-%m-%d %H.%M}.zip"
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
-        for path in [BASE / "config.py", BASE / ".env"] + [p for p in DATA.rglob("*") if p.is_file()]:
-            if not path.exists() or "tts_cache" in path.parts or "wakeword" in path.parts or path.suffix == ".tmp":
-                continue
-            z.write(path, path.relative_to(BASE))
-    return f"Backed up my memory, voices, reminders and settings to Documents, JOEL Backups."
+    """Back up memory, voices, reminders, notes and settings (API keys and browser cookies are left out)."""
+    import maintenance
+    target = maintenance.make_backup(f"JOEL backup {datetime.datetime.now():%Y-%m-%d %H.%M}.zip")
+    return f"Backed up my memory, voices, reminders and settings to {target.parent.parent.name}, JOEL Backups."
 
 
 def restore_joel(confirmed=False):
-    backups = sorted(_backup_folder().glob("JOEL backup *.zip"))
+    folder = _backup_folder()
+    backups = sorted(list(folder.glob("JOEL backup *.zip")) + list(folder.glob("JOEL daily *.zip")),
+                     key=lambda p: p.stat().st_mtime)
     if not backups:
         return "There are no backups to restore."
     latest = backups[-1]
     if not confirmed:
         return (f"Not done: the newest backup is '{latest.stem}'. Restoring replaces my current memory and settings. "
                 "Ask the user to confirm, then call again with confirmed=true.")
+    base = BASE.resolve()
     with zipfile.ZipFile(latest) as z:
         for member in z.namelist():
-            if member.startswith(("data/", "config.py", ".env")) and ".." not in member:
+            target = (BASE / member).resolve()
+            if member.startswith(("data/", "config.py", "notes.txt")) and base in target.parents:
                 z.extract(member, BASE)
     return "Restored from the latest backup. Restart me to load everything."
 

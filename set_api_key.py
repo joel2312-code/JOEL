@@ -1,6 +1,6 @@
 """
 Choose which AI powers JOEL and save its API key.
-Run it with set_api_key.bat (Windows) or:  python set_api_key.py
+Run it with set_api_key.bat (Windows), set_api_key.command (Mac) or:  python set_api_key.py
 """
 
 import ast
@@ -11,8 +11,17 @@ import urllib.request
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
+
+try:  # python.org Python on a Mac has no root certificates until this is set
+    import os as _os
+    import certifi as _certifi
+    _os.environ.setdefault("SSL_CERT_FILE", _certifi.where())
+except ImportError:
+    pass
 ENV_FILE = BASE / ".env"
 CONFIG_FILE = BASE / "config.py"
+RUN_SCRIPT = {"Windows": "run_joel.bat", "Darwin": "the JOEL app or run_joel.command"}.get(
+    __import__("platform").system(), "./run_joel.sh")
 
 
 def load_providers():
@@ -198,7 +207,7 @@ def main():
         make_main = input(f"\n  Make {label} JOEL's main brain? (y = yes, Enter = keep it as a backup): ")
         if make_main.strip().lower()[:1] != "y":
             print(f"\n  Done. {label} is saved as a backup - JOEL will switch to it if his other keys hit their limits.")
-            print("  Restart JOEL (run_joel.bat) for it to take effect.")
+            print(f"  Restart JOEL ({RUN_SCRIPT}) for it to take effect.")
             return
 
     default_text = default or "the first one available"
@@ -206,7 +215,7 @@ def main():
     set_config("BRAIN", name)
     set_config("BRAIN_MODEL", model or "auto")
     print(f"\n  Done. JOEL will now think with {label}" + (f" ({model})." if model else "."))
-    print("  Restart JOEL (run_joel.bat) for it to take effect.")
+    print(f"  Restart JOEL ({RUN_SCRIPT}) for it to take effect.")
 
 
 if __name__ == "__main__":

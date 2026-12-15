@@ -4,6 +4,13 @@ from pathlib import Path
 
 ENV = Path(__file__).resolve().parent / ".env"
 
+try:  # python.org Python on a Mac has no root certificates until this is set
+    import os as _os
+    import certifi as _certifi
+    _os.environ.setdefault("SSL_CERT_FILE", _certifi.where())
+except ImportError:
+    pass
+
 
 def load():
     values = {}

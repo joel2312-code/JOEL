@@ -2,16 +2,19 @@
 The new J.O.E.L. HUD: a modern web interface (hud_web/index.html) shown in its own app window.
 
 No extra packages needed. A tiny local web server (127.0.0.1 only, with a secret token) serves the page
-and streams JOEL's events to it; the page is opened in Microsoft Edge (or Chrome) "app mode" - its own
-window with no tabs or address bar. If no such browser is found, JOEL falls back to the classic HUD.
+and streams JOEL's events to it; the page is opened in Microsoft Edge / Chrome / Brave "app mode" - its own
+window with no tabs or address bar. On a Mac without one of those it opens in your normal browser
+(Safari) instead; elsewhere JOEL falls back to the classic HUD.
 
 Same interface as hud.HUD: HUD(events, on_close, on_text, on_talk, on_stop), .run(), .close().
 """
 
+import datetime
 import json
 import os
 import platform
 import queue
+import re
 import secrets
 import shutil
 import subprocess
@@ -24,6 +27,7 @@ BASE = Path(__file__).resolve().parent
 PAGE = BASE / "hud_web" / "index.html"
 PROFILE = BASE / "data" / "hud_browser"  # separate browser profile, so it never touches your normal browser
 SYSTEM = platform.system()
+NOTES_FILE = BASE / "notes.txt"   # the same file "Joel, take a note" writes to
 TITLE = "J.O.E.L."
 FULL_SIZE = (1360, 840)
 MINI_SIZE = (270, 300)
@@ -39,8 +43,12 @@ def find_browser():
                 candidates += [Path(root) / "Microsoft/Edge/Application/msedge.exe",
                                Path(root) / "Google/Chrome/Application/chrome.exe"]
     elif SYSTEM == "Darwin":
-        candidates += [Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
-                       Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
+        for root in (Path("/Applications"), Path.home() / "Applications"):
+            candidates += [root / "Google Chrome.app/Contents/MacOS/Google Chrome",
+                           root / "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                           root / "Brave Browser.app/Contents/MacOS/Brave Browser",
+                           root / "Chromium.app/Contents/MacOS/Chromium",
+                           root / "Vivaldi.app/Contents/MacOS/Vivaldi"]
     for name in ("msedge", "microsoft-edge", "google-chrome", "chromium", "chromium-browser", "chrome"):
         found = shutil.which(name)
         if found:
@@ -53,8 +61,38 @@ def find_browser():
 
 if not PAGE.exists():
     raise ImportError(f"{PAGE} is missing")
-if not find_browser():
+if not find_browser() and SYSTEM != "Darwin":  # a Mac can always use Safari
     raise ImportError("no Edge or Chrome found for the web HUD")
+
+
+def qr_svg(text):
+    """A QR code as SVG (needs the small 'qrcode' package; returns None without it)."""
+    try:
+        import qrcode
+    except ImportError:
+        return None
+    code = qrcode.QRCode(border=2, error_correction=qrcode.constants.ERROR_CORRECT_M)
+    code.add_data(text)
+    code.make(fit=True)
+    matrix = code.get_matrix()
+    size = len(matrix)
+    path = "".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(matrix) for x, on in enumerate(row) if on)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" shape-rendering="crispEdges">'
+            f'<rect width="{size}" height="{size}" fill="#fff"/><path d="{path}" fill="#000"/></svg>')
+
+
+def read_notes(limit=30):
+    """Notes saved with 'Joel, take a note', newest first: [{"i": line number, "when": ..., "text": ...}]."""
+    try:
+        lines = NOTES_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    notes = []
+    for index, line in enumerate(lines):
+        m = re.match(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d)\]\s*(.*)", line)
+        if line.strip():
+            notes.append({"i": index, "when": m.group(1) if m else "", "text": m.group(2) if m else line.strip()})
+    return notes[::-1][:limit]
 
 
 class HUD:
@@ -171,6 +209,42 @@ class HUD:
 
     # ------------------------------------------------------------------------- page -> JOEL
     def _action(self, action, data):
+        text = str(data.get("text", "")).strip()
+        if action == "brain" and text and getattr(self, "on_brain", None):
+            threading.Thread(target=self.on_brain, args=(text,), daemon=True).start()  # it tests first
+            return
+        if action.startswith("mem_"):
+            self._memory_action(action, data)
+            return
+        if action == "newchat" and getattr(self, "on_new_chat", None):
+            self.on_new_chat()
+            return
+        if action == "phone" and getattr(self, "on_phone", None):
+            url = self.on_phone()
+            self._broadcast([["phone", {"url": url, "svg": qr_svg(url) if url else None}]])
+            return
+        if action == "note" and text:
+            with NOTES_FILE.open("a", encoding="utf-8") as notes:
+                notes.write(f"[{datetime.datetime.now():%Y-%m-%d %H:%M}] {text[:500]}\n")
+            self._notes_changed()
+            return
+        if action == "unnote":
+            try:
+                index = int(data.get("text"))
+                lines = NOTES_FILE.read_text(encoding="utf-8").splitlines()
+                if 0 <= index < len(lines):
+                    del lines[index]
+                    NOTES_FILE.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+            self._notes_changed()
+            return
+        if action == "do" and getattr(self, "on_action", None):
+            name = str(data.get("name", ""))
+            if re.fullmatch(r"[a-z_]{2,30}", name):
+                threading.Thread(target=self.on_action, args=(name, {"text": data.get("value")}),
+                                 daemon=True).start()
+            return
         if action == "send" and self.on_text and str(data.get("text", "")).strip():
             self.on_text(str(data["text"]).strip())
         elif action == "talk" and self.on_talk:
@@ -188,7 +262,7 @@ class HUD:
     def _snapshot_batch(self):
         s = self.snapshot
         batch = [["reset", None], ["mini", self.mini]]
-        for kind in ("theme", "info", "reminders", "news", "stats"):
+        for kind in ("theme", "info", "reminders", "news", "stats", "notes", "memory", "setup"):
             if kind in s:
                 batch.append([kind, s[kind]])
         batch += [[kind, text, True] for kind, text in s["log"]]  # True = history, don't animate
@@ -200,9 +274,11 @@ class HUD:
         s = self.snapshot
         if kind in ("you", "joel", "sys"):
             s["log"] = (s["log"] + [(kind, value)])[-120:]
+        elif kind == "reset":
+            s["log"] = []
         elif kind == "info" and isinstance(value, dict):
             s.setdefault("info", {}).update(value)
-        elif kind in ("state", "theme", "reminders", "news", "stats"):
+        elif kind in ("state", "theme", "reminders", "news", "stats", "notes", "memory", "setup"):
             s[kind] = value
 
     def _broadcast(self, batch):
@@ -210,9 +286,38 @@ class HUD:
             for client in self.clients:
                 client.put(batch)
 
+    def _memory_action(self, action, data):
+        import memory
+        value = data.get("text")
+        try:
+            if action == "mem_add":
+                saved, message = memory.add(str(value or ""))
+                self._broadcast([["sys", message]])
+            elif action == "mem_edit":
+                memory.edit(int(value["i"]), str(value["text"]))
+            elif action == "mem_del":
+                memory.delete(int(value))
+            elif action in ("mem_accept", "mem_reject"):
+                memory.resolve_suggestion(int(value), action == "mem_accept")
+        except (TypeError, ValueError, KeyError):
+            pass
+        self._memory_changed()
+
+    def _memory_changed(self):
+        import memory
+        state = {"facts": memory.facts(), "suggestions": memory.suggestions()}
+        self._remember("memory", state)
+        self._broadcast([["memory", state]])
+
+    def _notes_changed(self):
+        notes = read_notes()
+        self._remember("notes", notes)
+        self._broadcast([["notes", notes]])
+
     def _pump(self):
         """Move JOEL's events to the page ~25 times a second (mic levels merged into one)."""
         next_stats = 0
+        notes_mtime = memory_mtime = None
         while not self.closing.is_set():
             batch, level = [], None
             try:
@@ -240,19 +345,76 @@ class HUD:
                          "battery": self.stats.battery, "charging": self.stats.charging}
                 self._remember("stats", stats)
                 batch.append(["stats", stats])
+                try:  # notes added by voice show up in the Notes panel too
+                    mtime = NOTES_FILE.stat().st_mtime if NOTES_FILE.exists() else 0
+                except OSError:
+                    mtime = notes_mtime
+                if mtime != notes_mtime:
+                    notes_mtime = mtime
+                    notes = read_notes()
+                    self._remember("notes", notes)
+                    batch.append(["notes", notes])
+                try:  # memory saved by voice (or suggested) shows up in the Memory panel
+                    memory_files = BASE / "data" / "memory.json", BASE / "data" / "memory_suggestions.json"
+                    stamp = tuple(f.stat().st_mtime if f.exists() else 0 for f in memory_files)
+                except OSError:
+                    stamp = memory_mtime
+                if stamp != memory_mtime:
+                    memory_mtime = stamp
+                    import memory
+                    state = {"facts": memory.facts(), "suggestions": memory.suggestions()}
+                    self._remember("memory", state)
+                    batch.append(["memory", state])
             if batch:
                 self._broadcast(batch)
             time.sleep(0.04)
 
     # ------------------------------------------------------------------------- window
+    PID_FILE = BASE / "data" / "hud_browser.pid"
+
+    def _close_leftover_window(self):
+        """If JOEL crashed, his old HUD window may still be open: close it so there's only ever one."""
+        try:
+            pid = int(self.PID_FILE.read_text())
+        except (OSError, ValueError):
+            return
+        try:
+            if SYSTEM == "Windows":
+                out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                      f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"],
+                                     capture_output=True, text=True, timeout=20, creationflags=0x08000000).stdout
+            else:
+                out = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+            # Only ever JOEL's own HUD browser (it alone uses this profile folder) - never your normal browser.
+            if str(PROFILE).lower() in out.lower():
+                if SYSTEM == "Windows":
+                    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                                   creationflags=0x08000000)
+                else:
+                    os.kill(pid, 15)
+                time.sleep(1)
+        except Exception:
+            pass
+
     def _launch(self):
         PROFILE.mkdir(parents=True, exist_ok=True)
+        self._close_leftover_window()
         w, h = FULL_SIZE
-        args = [find_browser(), f"--app={self.url}", f"--user-data-dir={PROFILE}", f"--window-size={w},{h}",
+        browser = find_browser()
+        if not browser:  # Mac without Chrome/Edge/Brave: a normal Safari window (close the tab to quit)
+            self.process = subprocess.Popen(["open", self.url])
+            return
+        args = [browser, f"--app={self.url}", f"--user-data-dir={PROFILE}", f"--window-size={w},{h}",
                 "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-extensions",
                 "--autoplay-policy=no-user-gesture-required", "--disable-component-update", "--disk-cache-size=1048576",
                 "--disable-features=msEdgeSidebarV2,msHubApps,msEdgeTranslate,Translate,msUndersideButton"]
+        if SYSTEM == "Darwin":
+            args += ["--window-position=60,40", "--hide-crash-restore-bubble"]
         self.process = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self.PID_FILE.write_text(str(self.process.pid))
+        except OSError:
+            pass
 
     def run(self):
         """Open the window and block until it's closed (like tkinter's mainloop)."""
@@ -282,6 +444,10 @@ class HUD:
             return
         self.closing.set()
         process, self.process = self.process, None
+        try:
+            self.PID_FILE.unlink()
+        except OSError:
+            pass
         if process and process.poll() is None:
             try:
                 process.terminate()
@@ -297,6 +463,9 @@ class HUD:
         """Small always-on-top reactor in the top-right corner (right-click the reactor to switch back)."""
         self.mini = bool(mini)
         self._broadcast([["mini", self.mini]])
+        if SYSTEM == "Darwin":
+            self._mac_mini()
+            return
         if SYSTEM != "Windows":
             return
         try:
@@ -333,5 +502,30 @@ class HUD:
             else:
                 x, y, w, h = getattr(self, "_full_rect", (100, 60, int(FULL_SIZE[0] * scale), int(FULL_SIZE[1] * scale)))
                 user32.SetWindowPos(hwnd, not_topmost, x, y, w, h, show)
+        except Exception as error:
+            print(f"[hud] mini mode: {error}")
+
+    def _mac_mini(self):
+        """Mac: shrink the HUD's own browser window to the top-right corner (and back again)."""
+        process = self.process
+        if not find_browser() or process is None or process.poll() is not None:
+            return  # Safari fallback: it's an ordinary browser window, so leave it alone
+        try:
+            import macos
+            target = f"(first application process whose unix id is {process.pid})"
+            window = f"((first window whose name starts with {macos.quote(TITLE)}) of {target})"
+            if self.mini:
+                out = macos._system_events(f"set p to position of {window}\nset s to size of {window}\n"
+                                           "return ((item 1 of p) as text) & \",\" & ((item 2 of p) as text) & \",\" & "
+                                           "((item 1 of s) as text) & \",\" & ((item 2 of s) as text)", timeout=6)
+                self._full_rect = [int(float(v)) for v in out.split(",")]
+                left, top, right, _bottom = macos.screen_bounds()
+                w, h = MINI_SIZE
+                macos._system_events(f"set size of {window} to {{{w}, {h}}}\n"
+                                     f"set position of {window} to {{{right - w - 20}, {top + 12}}}")
+            else:
+                x, y, w, h = getattr(self, "_full_rect", (60, 40, FULL_SIZE[0], FULL_SIZE[1]))
+                macos._system_events(f"set position of {window} to {{{x}, {y}}}\n"
+                                     f"set size of {window} to {{{w}, {h}}}")
         except Exception as error:
             print(f"[hud] mini mode: {error}")

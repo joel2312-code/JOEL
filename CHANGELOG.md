@@ -48,6 +48,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The phone companion crashed when opened (it read a conversation log JOEL never kept).
 - The Mac installer now finds Python 3.10+ even when the built-in 3.9 comes first, and no longer requires Homebrew.
 
+### Thanks
+- [u/iGpdThis](https://www.reddit.com/user/iGpdThis) on Reddit, for feature ideas and HUD design ideas.
+
 ## [1.0.0] - 2026-12-14
 
 First public release.

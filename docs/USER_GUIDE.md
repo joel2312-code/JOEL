@@ -2,6 +2,7 @@
 
 ## Starting and stopping
 - **Start:** double-click the **JOEL** icon on your Desktop or in the Start menu (or `run_joel.bat`).
+  On a Mac: open **JOEL** from Launchpad/Spotlight (or double-click `run_joel.command`).
 - **Stop:** close the HUD window, or say *"Joel, shut down"*.
 - **Troubleshooting:** `run_joel_debug.bat` starts him with a log window. The log is also saved in `joel.log`.
 
@@ -18,6 +19,30 @@ After he answers, you have a few seconds to reply **without saying "Joel"** (the
 **He learns your rhythm.** If you pause mid-sentence ("open my… book report") he waits for the rest and
 becomes more patient; if you speak in quick, complete sentences he replies faster. This is saved in
 `data\voice_profile.json` (delete it to start fresh).
+
+## The HUD at a glance
+- **Neural Activity** (bottom left) lights up the part of JOEL that's working — Weather, Search, Mail, Music and so on.
+- **Notes** (right): click the header to open it, **+** to add a note. Notes you dictate ("Joel, take a note…") appear here too.
+- **Systems**: click **Brain** to switch AI provider (or back to Automatic) and see how fast he answered;
+  **Show QR** lets you control JOEL from your phone on the same Wi-Fi; **Tokens** is today's usage.
+- **Menu** (bottom right): change his colour, plus shortcuts like the morning briefing and Mini mode.
+
+## New things to try
+- *"Find my quote PDF and move it to Documents"* · *"Rename it to Homag quote"* · *"Undo that"*
+- *"Make an Excel file of these suppliers and prices…"* · *"Make B2 bold and yellow"* · *"Add a heading to my meeting notes"*
+- *"Whenever a PDF lands in Downloads, move it to Documents/Invoices"* (you approve the rule once)
+- *"Summarise this page: example.com/article"* · *"Use your browser to find train times to Abu Dhabi"*
+- *"Click Export in this window"* · *"Use the menu File > Export > PDF"* · *"Turn on dark mode"*
+- *"What do you remember about my family?"* · *"Search my Obsidian vault for the press layout"*
+- Mac: *"Add milk to Apple Reminders for 6 pm"* · *"Text Maya that I'm running late"* (you approve every text)
+
+## Staying safe
+Anything risky shows a pop-up — **Allow** or **Don't Allow** (the default; no answer in a minute counts as no).
+Menu › **Approvals log** lists every answer. JOEL never types or saves passwords, card or account numbers.
+
+## The tray / menu-bar icon
+JOEL's icon (Windows: bottom-right tray, Mac: top menu bar) can restart him, open his log, switch
+**Start at login** on or off, and quit. If JOEL crashes he restarts by himself.
 
 ## Connect your accounts (once)
 Double-click **connect_accounts.bat** and follow the steps:
@@ -122,6 +147,8 @@ the next one, then goes back to your main brain once its limit resets. Settings 
 | Problem | Fix |
 |---|---|
 | He doesn't hear you | Run `list_mics.py` and set `MIC_INDEX` in config.py; check Windows microphone privacy settings |
+| Mac: "macOS needs permission first" | System Settings › Privacy & Security › **Accessibility** (keys, typing, windows) or **Screen Recording** (seeing the screen): switch on JOEL or Terminal, then restart him |
+| Mac: the .command files won't open | Run `bash install_mac_linux.sh` in Terminal once — it makes them double-clickable |
 | He reacts to background talk | Set `FOLLOW_UP_SECONDS = 0` |
 | He stops talking by himself | Raise `BARGE_IN_SENSITIVITY` to 3.5, or use headphones |
 | "... key rejected" | Run `set_api_key.bat` with a new key |

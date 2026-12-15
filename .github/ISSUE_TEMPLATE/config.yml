@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/joel2312-code/JOEL/discussions
+    about: Ask a question or share an idea in Discussions.
+  - name: Security vulnerability
+    url: https://github.com/joel2312-code/JOEL/security/advisories/new
+    about: Please report security problems privately, not in a public issue.

@@ -1556,6 +1556,10 @@ class OpenAIStyleBrain:
         """The user asked for a provider ("switch to Groq"). Stay on it until told otherwise."""
         label = provider_info(name)[0]
         slots = [i for i, s in enumerate(self.pool) if s["provider"] == name]
+        if not slots and name in ("ollama", "lmstudio", "custom") and name in PROVIDERS:
+            # Local servers (Ollama etc.) don't need a key - add one on the fly so "switch to Ollama" works.
+            self.pool.append({"provider": name, "key": "none", "number": 1, "count": 1})
+            slots = [len(self.pool) - 1]
         if not slots:
             return f"I don't have a {label} key saved. Add one with set API key, then ask me again."
         ready = [i for i in slots if self._ready(i)]

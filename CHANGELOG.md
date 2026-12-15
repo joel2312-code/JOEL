@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-15
+
+### Fixed
+- Saying "switch to Ollama" (or LM Studio / a custom local server) while JOEL was on another brain answered
+  "I don't have a Ollama key saved". Local servers don't need a key, so JOEL now switches to them by voice
+  straight away.
+
 ## [2.0.0] - 2026-12-15
 
 ### Added
@@ -67,6 +74,7 @@ First public release.
 - `companion.py` read a `COMPANION_PORT` setting that didn't exist; it now defaults to port 8765.
 - Removed unused imports in `skills.py` and `joel.py`.
 
-[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/joel2312-code/JOEL/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/joel2312-code/JOEL/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/joel2312-code/JOEL/releases/tag/v1.0.0

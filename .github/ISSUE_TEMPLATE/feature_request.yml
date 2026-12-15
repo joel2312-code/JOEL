@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest something JOEL should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should JOEL be able to do?
+      description: Describe what you'd say and what you'd expect to happen.
+      placeholder: '"Hey Joel, ..." → JOEL does ...'
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would this be useful?
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which platforms should it work on?
+      multiple: true
+      options: [Windows, macOS, Linux]

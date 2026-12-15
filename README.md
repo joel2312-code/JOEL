@@ -213,6 +213,7 @@ python -m unittest discover -s tests -v
 - Voice activity detection: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), via the helper from
   [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT)
 - Neural voices: [edge-tts](https://github.com/rany2/edge-tts)
+- Feature and HUD design ideas for v2: [u/iGpdThis](https://www.reddit.com/user/iGpdThis) on Reddit
 
 ## License
 [MIT](LICENSE)

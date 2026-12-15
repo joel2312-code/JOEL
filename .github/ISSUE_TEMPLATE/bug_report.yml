@@ -1,0 +1,40 @@
+name: Bug report
+description: Something isn't working as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve JOEL! **Remove any API keys, email addresses and personal details** from anything you paste.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you say or do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows 11, Windows 10, macOS, Linux, Other]
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.3"
+    validations:
+      required: true
+  - type: input
+    id: brain
+    attributes:
+      label: AI provider (BRAIN setting)
+      placeholder: groq, gemini, openai, ollama...
+  - type: textarea
+    id: log
+    attributes:
+      label: Log output
+      description: Run `run_joel_debug.bat` (or `python joel.py`) and paste the relevant lines from the console or `joel.log`.
+      render: text

@@ -1079,7 +1079,43 @@ def key_pool():
             keys = ["none"]  # local servers usually don't need a key
         for number, key in enumerate(keys, 1):
             pool.append({"provider": name, "key": key, "number": number, "count": len(keys)})
+    if getattr(config, "ROTATE_KEYS", True):
+        # Offline brains (Ollama, LM Studio) go last as a backup. They're skipped automatically
+        # whenever they aren't installed or running (see local_running).
+        for name in LOCAL_PROVIDERS:
+            if not any(s["provider"] == name for s in pool):
+                pool.append({"provider": name, "key": "none", "number": 1, "count": 1})
     return pool
+
+
+LOCAL_PROVIDERS = ("ollama", "lmstudio")
+_local_checked = {}
+
+
+def local_running(name):
+    """Is this offline brain (Ollama / LM Studio) installed, running and holding a model? Checked at most
+    every 30 seconds, so JOEL notices quickly when you install, start, stop or delete one."""
+    if name not in LOCAL_PROVIDERS:
+        return True
+    checked = _local_checked.get(name)
+    if checked and time.time() - checked[0] < 30:
+        return checked[1]
+    ok = False
+    try:
+        if name == "ollama":
+            with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=1) as response:
+                ok = bool(json.loads(response.read()).get("models"))
+        else:
+            with urllib.request.urlopen("http://localhost:1234/v1/models", timeout=1) as response:
+                ok = any("embed" not in str(m.get("id", "")).lower()
+                         for m in json.loads(response.read()).get("data", []))
+    except Exception:
+        ok = False
+    was = checked[1] if checked else None
+    _local_checked[name] = (time.time(), ok)
+    if was is not None and was != ok:
+        print(f"[brain] {PROVIDERS[name][0]} is {'running again' if ok else 'no longer running'}.")
+    return ok
 
 
 KEY_STATUS_FILE = BASE / "data" / "key_status.json"
@@ -1487,11 +1523,15 @@ class OpenAIStyleBrain:
         self.models = {}       # provider -> model in use
         self.bad_models = {}   # provider -> models that didn't work
         self.slot = -1
+        main = brain_provider()
+        if main in LOCAL_PROVIDERS and not local_running(main):
+            print(f"[brain] {provider_info(main)[0]} isn't running on this computer - using another brain instead.")
         self._use(self._first_ready() or 0)
-        if len(self.pool) > 1:
-            summary = ", ".join(f"{provider_info(p)[0]} x{sum(1 for s in self.pool if s['provider'] == p)}"
-                                for p in dict.fromkeys(s["provider"] for s in self.pool))
-            print(f"[brain] {len(self.pool)} API keys ready to swap between: {summary}")
+        usable = [s for s in self.pool if local_running(s["provider"])]
+        if len(usable) > 1:
+            summary = ", ".join(f"{provider_info(p)[0]} x{sum(1 for s in usable if s['provider'] == p)}"
+                                for p in dict.fromkeys(s["provider"] for s in usable))
+            print(f"[brain] {len(usable)} API keys ready to swap between: {summary}")
         self.tools = [
             {"type": "function",
              "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
@@ -1506,6 +1546,8 @@ class OpenAIStyleBrain:
 
     def _ready(self, index):
         slot = self.pool[index]
+        if not local_running(slot["provider"]):
+            return False  # Ollama / LM Studio isn't installed or running: skip it
         return self.cooldowns.get(_key_id(slot["provider"], slot["key"]), 0) <= time.time()
 
     def _first_ready(self):
@@ -1562,6 +1604,11 @@ class OpenAIStyleBrain:
             slots = [len(self.pool) - 1]
         if not slots:
             return f"I don't have a {label} key saved. Add one with set API key, then ask me again."
+        if name in LOCAL_PROVIDERS and not local_running(name):
+            _local_checked.pop(name, None)  # check again right now, in case it was just started
+            if not local_running(name):
+                return (f"{label} isn't running on this computer, so I'll stay on {self._slot_name()}. "
+                        f"Start it (or install it from {PROVIDERS[name][4]}) and ask me again.")
         ready = [i for i in slots if self._ready(i)]
         self.pinned = name
         self._use(ready[0] if ready else slots[0])
@@ -1606,7 +1653,8 @@ class OpenAIStyleBrain:
             return {"ok": False, "model": str(model), "error": f"{type(error).__name__}: {error}"[:200]}
 
     def provider_status(self):
-        others = [provider_info(p)[0] for p in dict.fromkeys(s["provider"] for s in self.pool) if p != self.provider]
+        others = [provider_info(p)[0] for p in dict.fromkeys(s["provider"] for s in self.pool)
+                  if p != self.provider and local_running(p)]
         text = f"I'm using {self.label}, model {self.model}."
         if others:
             text += " I can also switch to " + ", ".join(others[:-1]) + (" or " if len(others) > 1 else "") + others[-1] + "."
@@ -1624,11 +1672,13 @@ class OpenAIStyleBrain:
                 print(f"[brain] Switching to {self._slot_name(index)}.")
                 self._use(index)
                 return
-        soonest = min(self.cooldowns.get(_key_id(s["provider"], s["key"]), 0) for s in self.pool) - time.time()
+        waits = [self.cooldowns.get(_key_id(s["provider"], s["key"]), 0) for s in self.pool
+                 if local_running(s["provider"])]
+        soonest = (min(waits) if waits else time.time() + 60) - time.time()
         if len(self.pool) == 1:
             raise BrainError(f"My {self.label} key {limit.reason}. Add another key with set API key, "
                              "and I'll switch to it automatically next time.")
-        raise BrainError(f"All {len(self.pool)} of my API keys have hit their limits. "
+        raise BrainError(f"All of my API keys have hit their limits. "
                          f"One should be free again in about {_how_long(max(soonest, 1))}.")
 
     def _endpoint(self):
@@ -1696,13 +1746,23 @@ class OpenAIStyleBrain:
                 if network_failures >= 2 or not self._go_offline():
                     raise BrainError("I can't reach my servers. Please check the internet connection.")
             except (urllib.error.URLError, ConnectionError):
+                if self.provider in LOCAL_PROVIDERS and time.time() >= getattr(self, "offline_until", 0):
+                    self._go_offline()  # switches to the next brain, or explains what's wrong
+                    continue
                 network_failures += 1
                 if network_failures >= 2 or not self._go_offline():
                     raise BrainError("I can't reach my servers. Please check the internet connection.")
 
     def _go_offline(self):
-        if self.provider in ("ollama", "lmstudio"):
-            raise BrainError("My offline brain isn't running. Start Ollama or LM Studio and load a model.")
+        if self.provider in LOCAL_PROVIDERS:
+            _local_checked[self.provider] = (time.time(), False)
+            if self.pinned_to_local():
+                self.pinned = None  # the brain you picked has gone: fall back to the normal order
+            if any(self._ready(i) for i in range(len(self.pool)) if i != self.slot):
+                self._switch_key(KeyLimited("isn't running", 30))
+                return True
+            raise BrainError("My offline brain isn't running, and I don't have another brain to switch to. "
+                             "Start Ollama or LM Studio, or add an API key with set API key.")
         if time.time() >= getattr(self, "offline_until", 0):
             backup = offline_backup()
             if backup:
@@ -1711,6 +1771,9 @@ class OpenAIStyleBrain:
                 self.offline_until = time.time() + 120
                 return True
         return False
+
+    def pinned_to_local(self):
+        return getattr(self, "pinned", None) in LOCAL_PROVIDERS
 
     def _post(self, payload):
         with self._open(payload) as response:

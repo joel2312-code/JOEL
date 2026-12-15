@@ -1,7 +1,7 @@
 """
 J.O.E.L. - a voice assistant.
 
-Start it with run_joel.bat (Windows) or ./run_joel.sh (Mac/Linux).
+Start it with run_joel.bat (Windows), run_joel.command (Mac - double-click it) or ./run_joel.sh (Linux).
 Say "Joel" followed by what you want, e.g. "Joel, what's the weather like?"
 Say "Joel, shut down" or close the HUD window to quit.
 """
@@ -28,7 +28,13 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
-WINDOWLESS = sys.stdout is None  # started with pythonw (no black console window)
+import macos  # noqa: E402
+
+macos.fix_certificates()  # python.org Python on a Mac can't make HTTPS calls without this
+# Started with pythonw, or by the supervisor/JOEL app: no console to print to.
+WINDOWLESS = sys.stdout is None or os.environ.get("JOEL_WINDOWLESS") == "1"
+SUPERVISED = os.environ.get("JOEL_SUPERVISED") == "1"  # supervisor.py restarts him after a crash
+RESTART_CODE = 3
 
 if WINDOWLESS:
     # No console to print to, so keep the log in joel.log (fresh file once it passes 1 MB).
@@ -41,6 +47,9 @@ if WINDOWLESS:
 def show_message(title, text):
     """Tell the user something even when there's no console window."""
     print(f"{title}: {text}")
+    if platform.system() == "Darwin" and not (sys.stdin and sys.stdin.isatty()):
+        macos.dialog(title, text)  # started from the JOEL app, not a Terminal window
+        return
     if WINDOWLESS:
         try:
             import tkinter
@@ -56,9 +65,12 @@ def show_message(title, text):
 
 
 def already_running():
-    """Stop a second copy of JOEL from starting (Windows)."""
+    """Stop a second copy of JOEL from starting."""
     if platform.system() != "Windows":
-        return False
+        try:
+            return macos.already_running(BASE / "data" / "joel.lock")
+        except Exception:
+            return False
     import ctypes
     global _instance_mutex
     _instance_mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "JOEL_single_instance")
@@ -86,8 +98,12 @@ os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 import speech_recognition as sr      # noqa: E402
 
 import config                         # noqa: E402
+import prefs                          # noqa: E402
+
+prefs.apply(config)  # settings changed in the HUD (data/settings.json) win over config.py
 import extras                         # noqa: E402
 import features                       # noqa: E402
+import safety                         # noqa: E402
 import skills                         # noqa: E402
 
 SYSTEM = platform.system()
@@ -382,7 +398,8 @@ class Voice:
                 return
             except ImportError:
                 self.streaming_ok = False
-                print("[voice] Faster voice needs the 'miniaudio' package (run update_joel.bat) - using the older player.")
+                print(f"[voice] Faster voice needs the 'miniaudio' package (run {macos.script_name('update_joel')}) "
+                      "- using the older player.")
             except Exception as error:
                 if self._stream_started:  # already talking: don't start the sentence again
                     raise
@@ -435,6 +452,9 @@ class Voice:
                 done.set()
                 continue
             if done.is_set():  # cancelled by an interruption
+                continue
+            if getattr(self, "muted", False):  # voice switched off in the HUD menu: replies are shown only
+                done.set()
                 continue
             self.interrupt.clear()
             self.speaking = True
@@ -979,7 +999,10 @@ PROVIDERS = {
                    "meta-llama/Llama-3.3-70B-Instruct-Turbo", "https://api.together.ai/settings/api-keys"),
     "cerebras":   ("Cerebras", "https://api.cerebras.ai/v1", "CEREBRAS_API_KEY", "llama-3.3-70b",
                    "https://cloud.cerebras.ai"),
+    "nvidia":     ("NVIDIA NIM", "https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY", "qwen/qwen4-35b-a3b",
+                   "https://build.nvidia.com"),
     "ollama":     ("Ollama (offline)", "http://localhost:11434/v1", "", "", "https://ollama.com"),
+    "lmstudio":   ("LM Studio (offline)", "http://localhost:1234/v1", "", "", "https://lmstudio.ai"),
     "custom":     ("Custom", "", "CUSTOM_API_KEY", "", ""),
 }
 
@@ -1052,7 +1075,7 @@ def key_pool():
     pool = []
     for name in rotation_providers():
         keys = provider_keys(name)
-        if not keys and name in ("ollama", "custom") and name == brain_provider():
+        if not keys and name in ("ollama", "lmstudio", "custom") and name == brain_provider():
             keys = ["none"]  # local servers usually don't need a key
         for number, key in enumerate(keys, 1):
             pool.append({"provider": name, "key": key, "number": number, "count": len(keys)})
@@ -1178,7 +1201,8 @@ def system_prompt():
     return (
         f"{config.PERSONALITY} You address the user as '{config.USER_TITLE}'. "
         f"The current date and time is {now.strftime('%A %d %B %Y, %I:%M %p').replace(' 0', ' ')}. "
-        f"The user lives in {config.CITY}. You are running on their {SYSTEM} computer "
+        f"The user lives in {config.CITY}. You are running on their "
+        f"{'Mac (macOS - Command is the shortcut key, apps live in Applications, files in Finder)' if SYSTEM == 'Darwin' else SYSTEM} computer "
         "and can use tools to act on it. Only use a tool when the request needs it. "
         "Your replies are spoken aloud by a speech synthesiser, so keep them to one to three "
         "short sentences unless asked for more, and never use lists, markdown, emojis, URLs "
@@ -1218,7 +1242,8 @@ def screen_prompt():
 
 
 def memory_prompt():
-    facts = features.memories()
+    import memory
+    facts = memory.for_prompt(safety.request_text())  # the relevant ones once there are many
     if not facts:
         return ""
     return (" Things the user has asked you to remember (use them naturally when relevant): "
@@ -1237,7 +1262,7 @@ def _facts(sentence):
     return numbers, content
 
 
-THEMES_AVAILABLE = ["arc", "iron", "frost", "matrix", "stealth"]
+THEMES_AVAILABLE = ["violet", "arc", "iron", "frost", "matrix", "stealth"]
 # Any of these (or a #hex code) can be JOEL's colour too: "change your colour to hot pink".
 COLOUR_NAMES = {
     "aliceblue": "#f0f8ff", "amber": "#ffbf00", "antiquewhite": "#faebd7", "aqua": "#00ffff",
@@ -1386,7 +1411,8 @@ TOOL_GROUPS = {
     r"note": ["save_note", "read_notes", "clear_notes"],
     r"voice|who am i|recogni|who('s| is) (talking|speaking)": ["learn_voice", "forget_voice", "list_voices",
                                                               "who_is_speaking"],
-    r"remember|forget|memory|memories|know about me": ["remember", "forget", "list_memories"],
+    r"remember|forget|memory|memories|know about me|my (wife|husband|son|daughter|family|mum|mom|dad|sister|"
+    r"brother|friend|birthday|favou?rite)|do you know": ["remember", "forget", "list_memories", "recall_memory"],
     r"remind|reminder|timer|alarm|cancel|focus|study|pomodoro|stopwatch|break": [
         "set_reminder", "list_reminders", "cancel_reminder", "set_timer", "start_focus", "stopwatch"],
     r"battery|lock|sleep|bright|dim|diagnos|status|screenshot|cpu|memory|disk|computer|laptop|pc\b": [
@@ -1418,6 +1444,23 @@ TOOL_GROUPS = {
     r"mini|small|smaller|bigger|full size|hud": ["hud_mode"],
     r"translat|interpret|arabic|hindi|malayalam|french|spanish|urdu|tamil|german|chinese|language": [
         "start_translation"],
+    r"file|folder|document|move|rename|copy|trash|delete|bin\b|create|undo|txt|desktop|downloads|read (the|my|this)": [
+        "find_files", "read_file", "create_file", "move_file", "rename_file", "copy_file", "trash_file",
+        "undo_file_action"],
+    r"excel|spreadsheet|sheet|xlsx|cell|row|column|word doc|docx|report|table|quote|invoice|budget|undo": [
+        "excel_read", "excel_create", "excel_edit", "word_read", "word_create", "word_edit", "undo_file_action"],
+    r"web ?page|website|article|link|url|https?:|\.com|\.org|\.ae|blog|page": ["read_webpage", "browser_open",
+                                                                               "browser_read"],
+    r"browser|form|fill|sign ?up|order|buy|book|log ?in|checkout|click|page|site": [
+        "browser_open", "browser_read", "browser_click", "browser_type", "browser_back", "browser_close"],
+    r"click|button|menu|app\b|field|tab\b|in (this|the) (app|window)|look at|export|toolbar": [
+        "app_look", "app_click", "app_menu", "type_text", "press_keys"],
+    r"dark mode|light mode|night mode|appearance": ["dark_mode"],
+    r"obsidian|vault|my notes|\bnotes?\b|journal|zettel": ["vault_search", "vault_read", "vault_list", "vault_save",
+                                                       "apple_note", "notes_read"],
+    r"watch|whenever|automatically|as they arrive|keep (my|the) .* (tidy|sorted)|rule": [
+        "watch_folder", "list_watch_rules", "remove_watch_rule"],
+    r"apple|reminders? app|text\b|imessage|sms|message": ["apple_reminder", "send_text", "apple_note"],
 }
 
 
@@ -1529,6 +1572,35 @@ class OpenAIStyleBrain:
         self._use(index if index is not None else 0)
         return f"Back to normal. I'm on {self._slot_name()} again."
 
+    def test_provider(self, provider=None, model=None):
+        """Send a tiny request to one provider (without switching to it). {"ok", "seconds", "model", "error"}."""
+        provider = provider or self.provider
+        slots = [s for s in self.pool if s["provider"] == provider]
+        if not slots:
+            return {"ok": False, "error": "No key saved for it", "model": ""}
+        _label, base_url, _env, _default, _page = provider_info(provider)
+        model = model or self.models.get(provider) or pick_chat_model(self.bad_models.get(provider, ()), provider)
+        payload = {"model": model, "max_tokens": 5, "temperature": 0,
+                   "messages": [{"role": "user", "content": "Reply with just: OK"}]}
+        headers = {"Authorization": f"Bearer {slots[0]['key'] or 'none'}", "Content-Type": "application/json",
+                   "User-Agent": "JOEL-assistant/1.0"}
+        if provider == "anthropic":
+            headers.update({"x-api-key": slots[0]["key"], "anthropic-version": "2023-06-01"})
+        started = time.time()
+        try:
+            request = urllib.request.Request(base_url + "/chat/completions", data=json.dumps(payload).encode(),
+                                             headers=headers)
+            with urllib.request.urlopen(request, timeout=25) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            ok = bool(data.get("choices"))
+            return {"ok": ok, "seconds": round(time.time() - started, 2), "model": str(model),
+                    "error": "" if ok else "Empty answer"}
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8", errors="ignore")[:200]
+            return {"ok": False, "model": str(model), "error": f"Error {error.code}: {body}"}
+        except Exception as error:
+            return {"ok": False, "model": str(model), "error": f"{type(error).__name__}: {error}"[:200]}
+
     def provider_status(self):
         others = [provider_info(p)[0] for p in dict.fromkeys(s["provider"] for s in self.pool) if p != self.provider]
         text = f"I'm using {self.label}, model {self.model}."
@@ -1558,18 +1630,19 @@ class OpenAIStyleBrain:
     def _endpoint(self):
         """The chosen provider normally; a local Ollama model while the internet is down (if installed)."""
         if time.time() < getattr(self, "offline_until", 0):
-            return OLLAMA_URL, config.OLLAMA_MODEL, "ollama"
+            url, model = getattr(self, "offline", (OLLAMA_URL, config.OLLAMA_MODEL))
+            return url, model, "local"
         return self.URL, self.model, self.key
 
     def _request(self, payload):
         url, model, key = self._endpoint()
         payload = dict(payload, model=model)
         payload.pop("reasoning_effort", None)
-        if url != OLLAMA_URL and self.provider == "groq" and str(model).startswith("openai/gpt-oss"):
+        if key != "local" and self.provider == "groq" and str(model).startswith("openai/gpt-oss"):
             payload["reasoning_effort"] = "low"  # faster replies
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                    "User-Agent": "JOEL-assistant/1.0", "X-Title": "JOEL"}
-        if url != OLLAMA_URL and self.provider == "anthropic":
+        if key != "local" and self.provider == "anthropic":
             headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
         return urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
 
@@ -1624,12 +1697,15 @@ class OpenAIStyleBrain:
                     raise BrainError("I can't reach my servers. Please check the internet connection.")
 
     def _go_offline(self):
-        if self.provider == "ollama":
-            raise BrainError(f"My offline brain isn't running. Start Ollama and run 'ollama pull {config.OLLAMA_MODEL}'.")
-        if time.time() >= getattr(self, "offline_until", 0) and ollama_available():
-            print(f"[brain] No internet - using the offline model {config.OLLAMA_MODEL} for a while.")
-            self.offline_until = time.time() + 120
-            return True
+        if self.provider in ("ollama", "lmstudio"):
+            raise BrainError("My offline brain isn't running. Start Ollama or LM Studio and load a model.")
+        if time.time() >= getattr(self, "offline_until", 0):
+            backup = offline_backup()
+            if backup:
+                print(f"[brain] No internet - using the offline model {backup[1]} for a while.")
+                self.offline = backup
+                self.offline_until = time.time() + 120
+                return True
         return False
 
     def _post(self, payload):
@@ -1641,6 +1717,7 @@ class OpenAIStyleBrain:
         payload = dict(payload, stream=True)
         response = self._open(payload)
         content, calls, signature = [], {}, None
+        self.first_token_at = None
         with response:
             for raw in response:
                 line = raw.decode("utf-8", errors="ignore").strip()
@@ -1653,6 +1730,11 @@ class OpenAIStyleBrain:
                     chunk = json.loads(data)
                 except ValueError:
                     continue
+                usage = chunk.get("usage") or (chunk.get("x_groq") or {}).get("usage")
+                if usage:
+                    self.last_usage = usage
+                if self.first_token_at is None and chunk.get("choices"):
+                    self.first_token_at = time.time()
                 if chunk.get("error"):
                     problem = str(chunk["error"]).lower()
                     if "tool call validation" in problem or "tool_use_failed" in problem:
@@ -1706,14 +1788,21 @@ class OpenAIStyleBrain:
             if use_tools:
                 payload["tools"] = self.tools
                 payload["tool_choice"] = "auto"
+            started = time.time()
+            self.last_usage, self.first_token_at = None, None
             try:
                 if on_text and config.STREAM_REPLIES:
-                    return self._post_stream(payload, on_text)
-                message = self._post(payload)["choices"][0]["message"]
+                    message = self._post_stream(payload, on_text)
+                    self._account(payload, message, started)
+                    return message
+                data = self._post(payload)
+                self.last_usage = data.get("usage")
+                message = data["choices"][0]["message"]
                 message.pop("reasoning", None)
                 calls = message.get("tool_calls")
                 if calls and gemini_signature(message) and not gemini_signature(calls[0]):
                     calls[0]["extra_content"] = message.pop("extra_content")
+                self._account(payload, message, started)
                 return message
             except SignatureRejected:
                 if getattr(self, "skip_signatures", False):
@@ -1732,9 +1821,11 @@ class OpenAIStyleBrain:
         raise BrainError(f"I couldn't find a working {self.label} model. Check BRAIN_MODEL in config.py.")
 
     def ask(self, text, on_sentence=None):
+        check_token_limit()
         self._prefer_main()
         self.skip_signatures = False
         skills.TURN += 1
+        safety.new_turn(text)
         self.history.append({"role": "user", "content": text})
         splitter = SentenceSplitter(on_sentence) if on_sentence else None
         chosen = tools_for(text, getattr(self, "last_tools", ()))
@@ -1856,6 +1947,24 @@ def ollama_available():
     return ok
 
 
+LMSTUDIO_URL = "http://localhost:1234/v1"
+
+
+def offline_backup():
+    """(chat URL, model) of a local AI that's running: Ollama first, then LM Studio. None if neither."""
+    if ollama_available():
+        return OLLAMA_URL, config.OLLAMA_MODEL
+    try:
+        with urllib.request.urlopen(LMSTUDIO_URL + "/models", timeout=1.5) as response:
+            models = [m.get("id") for m in json.loads(response.read()).get("data", []) if m.get("id")]
+        chat = [m for m in models if "embed" not in m.lower()]
+        if chat:
+            return LMSTUDIO_URL + "/chat/completions", chat[0]
+    except Exception:
+        pass
+    return None
+
+
 class ToolCallFailed(Exception):
     pass
 
@@ -1902,6 +2011,57 @@ def _how_long(seconds):
     return f"{round(seconds / 3600)} hours"
 
 
+_token_state = {"warned": "", "allowed": ""}
+
+
+def check_token_limit():
+    """Before each AI request: warn at 80% of the daily limit; at 100% ask, warn or stop (Settings)."""
+    budget = int(getattr(config, "DAILY_TOKEN_BUDGET", 0) or 0)
+    if budget <= 0:
+        return
+    used, today = features.tokens_today(), datetime.date.today().isoformat()
+    action = str(getattr(config, "TOKEN_LIMIT_ACTION", "ask")).lower()
+    if used < budget:
+        return
+    if action == "warn" or _token_state["allowed"] == today or features.load_setting("tokens_allowed") == today:
+        return
+    if action == "ask" and safety.ask("keep using the AI today",
+                                      f"JOEL has used {used:,} of today's {budget:,} tokens. Carry on for the rest "
+                                      "of today?"):
+        _token_state["allowed"] = today
+        features.save_setting("tokens_allowed", today)
+        return
+    raise BrainError("I've reached today's token limit, so I'm pausing my AI until tomorrow. "
+                     "You can raise the limit in Settings.")
+
+
+def _account(self, payload, message, started):
+    """After each reply: remember how fast it was and add its tokens to today's count (for the HUD)."""
+    try:
+        self.latency = round((self.first_token_at or time.time()) - started, 2)
+        usage = getattr(self, "last_usage", None) or {}
+        tokens = usage.get("total_tokens") or (usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0))
+        if not tokens:  # the provider didn't say: estimate (about 4 characters per token)
+            sent = sum(len(json.dumps(m.get("content") or "")) for m in payload.get("messages", []))
+            sent += len(json.dumps(payload.get("tools") or [])) if payload.get("tools") else 0
+            got = len(message.get("content") or "") + len(json.dumps(message.get("tool_calls") or ""))
+            tokens = (sent + got) // 4
+        used = features.add_tokens(tokens)
+        budget = int(getattr(config, "DAILY_TOKEN_BUDGET", 0) or 0)
+        today = datetime.date.today().isoformat()
+        if budget and used >= budget * 0.8 and _token_state["warned"] != today:
+            _token_state["warned"] = today
+            callback = getattr(self, "on_warning", None)
+            if callback:
+                callback(f"Heads up: {used * 100 // budget}% of today's token limit is used.")
+        self._changed()
+    except Exception as error:
+        print(f"[brain] usage: {error}")
+
+
+OpenAIStyleBrain._account = _account
+
+
 class AnthropicBrain:
     """Paid brain using Anthropic's Claude API (console.anthropic.com)."""
 
@@ -1918,6 +2078,7 @@ class AnthropicBrain:
 
     def ask(self, text, on_sentence=None):
         skills.TURN += 1
+        safety.new_turn(text)
         reply = self._ask(text)
         if on_sentence:
             on_sentence(reply)
@@ -2001,7 +2162,8 @@ QUICK_SITES = {
 
 
 SHORT_PROVIDER_NAMES = {"gemini": "Gemini", "anthropic": "Claude", "xai": "Grok", "together": "Together",
-                        "ollama": "Offline", "openrouter": "OpenRouter"}
+                        "ollama": "Offline", "openrouter": "OpenRouter", "nvidia": "NVIDIA",
+                        "lmstudio": "LM Studio"}
 
 
 def brain_display(brain):
@@ -2100,7 +2262,7 @@ def quick_command(command):
             if target in QUICK_SITES:
                 skills.open_website(QUICK_SITES[target])
                 return random.choice(["Opening it now.", "On screen now.", "Done!"])
-            launched = desktop.launch_start_app(target) if platform.system() == "Windows" and \
+            launched = desktop.launch_start_app(target) if platform.system() in ("Windows", "Darwin") and \
                 not re.search(r"\b(my|file|folder|document|essay|latest|download|the)\b", target) else None
             if launched:
                 return random.choice(["Opening it now.", f"{launched[len('Launched '):].rstrip('.')} is opening.", "Done!"])
@@ -2219,6 +2381,8 @@ class Joel:
         self.brain = None
         self.inbox = queue.Queue()  # commands typed in the HUD
         from collections import deque
+        self.recent = deque(maxlen=60)  # (who, text) for the phone companion page
+        self.companion_url = None
         self.translation = None
         self.wake_event = threading.Event()  # set by the offline "Hey Joel" detector
         self.wake_listener = None
@@ -2239,6 +2403,8 @@ class Joel:
             if value == self.state:
                 return
             self.state = value
+        if kind in ("you", "joel"):
+            self.recent.append((kind, str(value)))
         if self.ui is not None:
             self.ui.put((kind, value))
 
@@ -2376,6 +2542,11 @@ class Joel:
         return None
 
     def handle(self, command):
+        try:
+            import memory
+            memory.notice(command)  # facts mentioned in passing -> suggestions in the Memory panel
+        except Exception as error:
+            print(f"[memory] {error}")
         if re.search(r"\b(shut ?down|power down|goodbye|go to sleep|exit)\b", command) and \
                 not re.search(r"\b(computer|laptop|pc|windows|in \d|cancel)\b", command):
             self.speak(random.choice(["Alright, powering down. Catch you later!", "Shutting down. See you soon!",
@@ -2575,6 +2746,171 @@ class Joel:
             return None
         return self.change_theme(m.group("colour"))
 
+    # ---------------------------------------------------------------------- HUD controls
+    def brain_info(self):
+        """Everything the HUD's Systems panel shows about the brain."""
+        brain = self.brain
+        info = {"brain": brain_display(brain) if brain else "--",
+                "tokens": {"used": features.tokens_today(),
+                           "budget": int(getattr(config, "DAILY_TOKEN_BUDGET", 1_000_000) or 0)}}
+        if brain is None:
+            return info
+        if getattr(brain, "latency", None) is not None:
+            info["latency"] = brain.latency
+        pool = getattr(brain, "pool", None) or []
+        providers = list(dict.fromkeys(slot["provider"] for slot in pool))
+        info["brains"] = [{"id": p, "label": SHORT_PROVIDER_NAMES.get(p) or provider_info(p)[0],
+                           "model": str((getattr(brain, "models", {}) or {}).get(p) or "").split("/")[-1]}
+                          for p in providers]
+        info["brain_id"] = getattr(brain, "provider", None)
+        info["brain_pinned"] = getattr(brain, "pinned", None)
+        return info
+
+    def brain_from_hud(self, provider):
+        """A brain picked from the HUD's Brain menu ('auto' = the normal order from config.py)."""
+        if not self.brain or not hasattr(self.brain, "switch_provider"):
+            return
+        message = self.brain.unpin_provider() if provider == "auto" else self.brain.switch_provider(provider)
+        self.emit("sys", message)
+        self.emit("info", self.brain_info())
+
+    def new_conversation(self):
+        """The HUD's 'New conversation' button: start fresh (saved history isn't deleted)."""
+        if self.brain is not None:
+            self.brain.history = []
+        self.emit("reset", None)
+        self.emit("sys", "New conversation started.")
+
+    def hud_action(self, action, data):
+        """Buttons and panels in the HUD (Settings, Diagnostics, Memory, model tests, toggles...)."""
+        text = data.get("text")
+        if action == "settings":
+            self.emit("settings", dict(prefs.current(config), startup=_startup_enabled()))
+        elif action == "settings_save":
+            values = dict(text or {})
+            if "START_AT_LOGIN" in values:
+                import startup
+                want = bool(values.pop("START_AT_LOGIN"))
+                if want != _startup_enabled():
+                    (startup.enable if want else startup.disable)()
+            changed = prefs.update(config, values)
+            self.emit("sys", "Settings saved." if changed else "Nothing changed.")
+            if {"CITY", "TEMPERATURE_UNIT"} & set(changed):
+                self.emit("info", {"city": config.CITY})
+                def refresh_weather():
+                    try:
+                        self.emit("info", {"weather": skills.weather_brief()})
+                    except Exception as error:
+                        print(f"[weather] {error}")
+                threading.Thread(target=refresh_weather, daemon=True).start()
+            if "DAILY_TOKEN_BUDGET" in changed:
+                self.emit("info", self.brain_info())
+        elif action == "diagnostics":
+            import diagnostics
+            threading.Thread(target=lambda: self.emit("diagnostics", {
+                "checks": diagnostics.checks(self, key_pool=key_pool), "system": diagnostics.os_version()}),
+                daemon=True).start()
+        elif action == "diag_fix":
+            import diagnostics
+            if diagnostics.allow(str(text)) == "setup":
+                self.emit("setup", setup_info())
+            else:
+                self.hud_action("diagnostics", {})
+        elif action == "test_brain":
+            threading.Thread(target=self._test_brains, args=(str(text or "all"),), daemon=True).start()
+        elif action == "mic":
+            self.mic_off = not bool(text)
+            self.emit("info", {"mic": not self.mic_off})
+            self.emit("sys", "Microphone on." if not self.mic_off else "Microphone off - type to talk to me.")
+        elif action == "voice":
+            self.voice.muted = not bool(text)
+            if self.voice.muted:
+                self.voice.stop_speaking()
+            self.emit("info", {"voice": not self.voice.muted})
+            self.emit("sys", "Voice on." if not self.voice.muted else "Voice off - I'll answer in text only.")
+        elif action == "approvals":
+            self.emit("approvals", safety.recent_approvals(60))
+        elif action == "backup":
+            import maintenance
+            try:
+                path = maintenance.daily_backup(force=True)
+                self.emit("sys", f"Backed up to {path.parent}.")
+            except Exception as error:
+                self.emit("sys", f"Backup failed: {error}")
+        elif action == "open":
+            target = {"data": BASE / "data", "folder": BASE, "log": BASE / "joel.log",
+                      "backups": None}.get(str(text))
+            if text == "backups":
+                import maintenance
+                target = maintenance.backup_folder()
+            if target is not None:
+                import desktop
+                desktop.open_path(str(target))
+        elif action == "setup_save":
+            threading.Thread(target=self._setup_save, args=(dict(text or {}),), daemon=True).start()
+
+    def _test_brains(self, which):
+        brain = self.brain
+        if brain is None or not hasattr(brain, "test_provider"):
+            self.emit("brain_tests", {"error": "Model tests need the standard brain."})
+            return
+        providers = list(dict.fromkeys(s["provider"] for s in brain.pool))
+        targets = providers if which == "all" else [which]
+        for provider in targets:
+            self.emit("brain_tests", {provider: {"testing": True}})
+            self.emit("brain_tests", {provider: brain.test_provider(provider)})
+
+    def switch_after_test(self, provider):
+        """Brain menu: test a provider first, and only switch if it answers."""
+        if provider == "auto" or not hasattr(self.brain, "test_provider"):
+            self.brain_from_hud(provider)
+            return
+        self.emit("brain_tests", {provider: {"testing": True}})
+        result = self.brain.test_provider(provider)
+        self.emit("brain_tests", {provider: result})
+        if result.get("ok"):
+            self.brain_from_hud(provider)
+        else:
+            self.emit("sys", f"Didn't switch: {provider_info(provider)[0]} didn't answer ({result.get('error', '')[:80]}).")
+
+    def _setup_save(self, answers):
+        """First-run guide: check the key, save it and the basics, then restart into normal mode."""
+        import set_api_key
+        provider = str(answers.get("provider", "groq"))
+        key = str(answers.get("key", "")).strip()
+        if provider not in PROVIDERS:
+            self.emit("setup_result", {"ok": False, "error": "Choose a provider."})
+            return
+        label, base_url, key_name, _default, _page = PROVIDERS[provider]
+        if key_name and not key:
+            self.emit("setup_result", {"ok": False, "error": "Paste your API key."})
+            return
+        if key_name:
+            models = set_api_key.test_key(provider, base_url, key)
+            if models is None:
+                self.emit("setup_result", {"ok": False, "error": f"{label} didn't accept that key - check it was "
+                                           "copied completely."})
+                return
+            set_api_key.add_key(key_name, key)
+            os.environ.setdefault(key_name, key)
+        set_api_key.set_config("BRAIN", provider)
+        prefs.update(config, {k: answers[k] for k in ("USER_TITLE", "CITY", "TEMPERATURE_UNIT") if answers.get(k)})
+        if answers.get("START_AT_LOGIN"):
+            import startup
+            startup.enable()
+        self.emit("setup_result", {"ok": True})
+        time.sleep(1.5)
+        if getattr(self, "hud_close", None):
+            self.hud_close()  # the restarted JOEL opens a fresh HUD window
+        restart_joel()
+
+    def phone_link(self):
+        """Start the phone companion (once) and return its address for the HUD's QR code."""
+        if not self.companion_url:
+            import companion
+            self.companion_url = companion.start(self)
+        return self.companion_url
+
     def hud_mode(self, mode):
         self.emit("mini", mode == "mini")
         return "Mini mode on - I'll stay small in the corner." if mode == "mini" else "Back to full size."
@@ -2646,6 +2982,12 @@ class Joel:
     def run(self):
         self.main_thread = threading.current_thread()
         self.emit("state", "booting")
+        if getattr(self, "setup_mode", False):  # first run: the HUD's setup guide saves a key, then restarts
+            self.emit("sys", "Welcome! Let's get JOEL set up.")
+            self.emit("setup", setup_info())
+            while self.running:
+                time.sleep(0.5)
+            return
         self.emit("sys", "Initialising J.O.E.L. ...")
         try:
             self.brain = make_brain()
@@ -2674,8 +3016,12 @@ class Joel:
         self.voice.warm_up([a for a in ACKNOWLEDGEMENTS] + QUICK_REPLIES)
         ears_model = self.ears.speech_model or ("whisper (offline)" if self.ears.whisper else "google")
         self.emit("info", {"brain": brain_display(self.brain), "ears": ears_model, "city": config.CITY})
-        # Keep the HUD's "Brain" line in step whenever JOEL changes API (by voice or after a limit).
-        self.brain.on_change = lambda: self.emit("info", {"brain": brain_display(self.brain)})
+        # Keep the HUD's "Brain" line in step whenever JOEL changes API (by voice or after a limit),
+        # and after every reply (speed and today's tokens).
+        self.brain.on_change = lambda: self.emit("info", self.brain_info())
+        self.brain.on_warning = lambda text: self.emit("sys", text)
+        self.emit("info", self.brain_info())
+        skills.on_tool = lambda name: self.emit("tool", name)  # lights up the HUD's neural activity panel
         self.emit("sys", f"Audio sensors calibrated: {ears_model}")
         voice_name = config.NEURAL_VOICE if config.VOICE_ENGINE == "neural" else "built-in voice"
         self.emit("sys", f"Voice synthesis ready: {voice_name}")
@@ -2689,6 +3035,10 @@ class Joel:
                                  "hud_mode": self.hud_mode, "start_translation": self.start_translation})
         self.emit("theme", features.load_setting("theme", config.THEME))
         threading.Thread(target=extras.build_index, daemon=True).start()
+        import memory
+        memory.warm_up()
+        import files
+        threading.Thread(target=files.run_watcher, daemon=True).start()  # watched-folder rules
 
         features.play_sound("startup")
         time.sleep(0.8)
@@ -2704,6 +3054,10 @@ class Joel:
                     self.handle(typed)
                 if getattr(self, "translation", None):
                     self._translation_step()
+                    continue
+                if getattr(self, "mic_off", False):  # microphone switched off in the HUD menu: typing only
+                    self.emit("state", "listening")
+                    time.sleep(0.2)
                     continue
                 self.emit("state", self._idle_state())
                 if self._using_wake_engine() and time.time() >= self.awake_until and not self.barge_audio:
@@ -2963,6 +3317,55 @@ class Joel:
 
 
 # ================================================================================ START
+def _startup_enabled():
+    try:
+        import startup
+        return startup.is_enabled()
+    except Exception:
+        return False
+
+
+def setup_info():
+    """What the first-run guide needs: the providers to choose from."""
+    return {"providers": [{"id": p, "label": v[0], "page": v[4], "needs_key": bool(v[2]) and p != "custom"}
+                          for p, v in PROVIDERS.items() if p != "custom"],
+            "values": {"USER_TITLE": config.USER_TITLE, "CITY": config.CITY,
+                       "TEMPERATURE_UNIT": getattr(config, "TEMPERATURE_UNIT", "C")},
+            "system": platform.system()}
+
+
+def watch_supervisor(close_ui):
+    """The tray/menu-bar icon asks JOEL to quit or restart by dropping a flag file in data/."""
+    quit_flag, restart_flag = BASE / "data" / "control_quit", BASE / "data" / "control_restart"
+    while True:
+        time.sleep(0.5)
+        for flag, code in ((quit_flag, 0), (restart_flag, RESTART_CODE)):
+            if flag.exists():
+                try:
+                    flag.unlink()
+                except OSError:
+                    pass
+                print("[supervisor] " + ("quit" if code == 0 else "restart") + " requested")
+                try:
+                    close_ui()
+                except Exception:
+                    pass
+                sys.stdout.flush()
+                os._exit(code)
+
+
+def restart_joel():
+    """Restart (e.g. after first-run setup). Under the supervisor that's instant; otherwise ask the user."""
+    try:
+        sys.stdout.flush()
+    except Exception:
+        pass
+    if SUPERVISED:
+        os._exit(RESTART_CODE)
+    show_message("JOEL", "Settings saved. Please start JOEL again.")
+    os._exit(0)
+
+
 def main():
     if already_running():
         show_message("JOEL", "JOEL is already running.")
@@ -2975,15 +3378,17 @@ def main():
             key_name = ""  # local servers (LM Studio etc.) usually don't need one
             if not base_url:
                 show_message("JOEL needs an address", "BRAIN is \"custom\" but CUSTOM_BASE_URL in config.py "
-                             "is empty. Run set_api_key.bat or fill it in.")
+                             f"is empty. Run {macos.script_name('set_api_key')} or fill it in.")
                 sys.exit(1)
     else:
         show_message("Unknown BRAIN", f"BRAIN = \"{config.BRAIN}\" in config.py isn't one I know. Use one of: "
                      + ", ".join(PROVIDERS) + ".")
         sys.exit(1)
-    if key_name and not key_pool():
+    needs_setup = bool(key_name and not key_pool())
+    if needs_setup and not (config.SHOW_HUD or WINDOWLESS):
         show_message(f"JOEL needs a {label} key",
-                     f"Get a key at {page}, then double-click set_api_key.bat in the JOEL folder and paste it.")
+                     f"Get a key at {page}, then double-click {macos.script_name('set_api_key')} in the JOEL folder "
+                     "and paste it.")
         sys.exit(1)
 
     hud_class = None
@@ -3001,7 +3406,13 @@ def main():
             except Exception as error:  # tkinter missing on some Linux / Homebrew setups
                 print(f"HUD unavailable ({error}); running in the terminal instead.")
 
+    if hud_class is None and needs_setup:
+        show_message(f"JOEL needs a {label} key",
+                     f"Get a key at {page}, then double-click {macos.script_name('set_api_key')} in the JOEL folder "
+                     "and paste it.")
+        sys.exit(1)
     if hud_class is None:
+        threading.Thread(target=watch_supervisor, args=(lambda: None,), daemon=True).start()
         try:
             Joel().run()
         except KeyboardInterrupt:
@@ -3010,9 +3421,16 @@ def main():
 
     events = queue.Queue()
     joel = Joel(events)
+    joel.setup_mode = needs_setup  # no API key yet: the HUD opens the first-run guide
+    joel.hud_close = lambda: hud.close()
     hud = hud_class(events, on_close=lambda: (setattr(joel, "running", False), hud.close()),
                     on_text=joel.type_command, on_talk=joel.wake, on_stop=joel.interrupt)
-    hud.on_theme = joel.colour_from_hud  # the HUD's colour button
+    hud.on_theme = joel.colour_from_hud  # the HUD's colour picker
+    hud.on_brain = joel.switch_after_test  # the Brain menu in the Systems panel (tests before switching)
+    hud.on_action = joel.hud_action        # Settings, Diagnostics, Memory, model tests, toggles...
+    hud.on_new_chat = joel.new_conversation
+    hud.on_phone = joel.phone_link        # "Show QR" for the phone companion
+    threading.Thread(target=watch_supervisor, args=(lambda: hud.close(),), daemon=True).start()
     threading.Thread(target=joel.run, daemon=True).start()
     try:
         hud.run()

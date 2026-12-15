@@ -26,6 +26,7 @@ import desktop
 import features
 import accounts
 import extras
+import macos
 
 NOTES_FILE = Path(__file__).resolve().parent / "notes.txt"
 SYSTEM = platform.system()  # "Windows", "Darwin" (Mac) or "Linux"
@@ -71,18 +72,27 @@ def get_weather(city=None):
         f"?latitude={place['latitude']}&longitude={place['longitude']}"
         "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m"
         "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-        "&timezone=auto&forecast_days=1"
+        "&timezone=auto&forecast_days=1" + _units()
     )
     now, today = data["current"], data["daily"]
+    deg, wind = ("°F", "mph") if _fahrenheit() else ("°C", "km/h")
     return (
-        f"{place['name']}: {round(now['temperature_2m'])}°C now "
-        f"(feels like {round(now['apparent_temperature'])}°C), "
+        f"{place['name']}: {round(now['temperature_2m'])}{deg} now "
+        f"(feels like {round(now['apparent_temperature'])}{deg}), "
         f"{WEATHER_CODES.get(now['weather_code'], 'unknown conditions')}, "
-        f"wind {round(now['wind_speed_10m'])} km/h. "
-        f"Today: high {round(today['temperature_2m_max'][0])}°C, "
-        f"low {round(today['temperature_2m_min'][0])}°C, "
+        f"wind {round(now['wind_speed_10m'])} {wind}. "
+        f"Today: high {round(today['temperature_2m_max'][0])}{deg}, "
+        f"low {round(today['temperature_2m_min'][0])}{deg}, "
         f"{today['precipitation_probability_max'][0]}% chance of rain."
     )
+
+
+def _fahrenheit():
+    return str(getattr(config, "TEMPERATURE_UNIT", "C")).strip().upper().startswith("F")
+
+
+def _units():
+    return "&temperature_unit=fahrenheit&wind_speed_unit=mph" if _fahrenheit() else ""
 
 
 def weather_brief(city=None):
@@ -93,8 +103,10 @@ def weather_brief(city=None):
     now = _fetch_json(
         "https://api.open-meteo.com/v1/forecast"
         f"?latitude={place['latitude']}&longitude={place['longitude']}&current=temperature_2m,weather_code"
+        + _units()
     )["current"]
-    return f"{round(now['temperature_2m'])}°C {WEATHER_CODES.get(now['weather_code'], '').upper()}"
+    unit = "°F" if _fahrenheit() else "°C"
+    return f"{round(now['temperature_2m'])}{unit} {WEATHER_CODES.get(now['weather_code'], '').upper()}"
 
 
 def open_website(url):
@@ -124,7 +136,11 @@ MAC_APPS = {
     "notepad": "TextEdit", "calculator": "Calculator", "file explorer": "Finder",
     "explorer": "Finder", "finder": "Finder", "settings": "System Settings",
     "terminal": "Terminal", "chrome": "Google Chrome", "spotify": "Spotify", "safari": "Safari",
-    "word": "Microsoft Word", "excel": "Microsoft Excel", "music": "Music", "camera": "Photo Booth",
+    "word": "Microsoft Word", "excel": "Microsoft Excel", "powerpoint": "Microsoft PowerPoint",
+    "music": "Music", "camera": "Photo Booth", "edge": "Microsoft Edge", "task manager": "Activity Monitor",
+    "command prompt": "Terminal", "paint": "Preview", "mail": "Mail", "messages": "Messages",
+    "calendar": "Calendar", "notes": "Notes", "app store": "App Store", "system preferences": "System Settings",
+    "control panel": "System Settings", "photos": "Photos", "maps": "Maps", "facetime": "FaceTime",
 }
 
 
@@ -138,9 +154,12 @@ def open_app(app_name):
             target = WINDOWS_APPS.get(name, name)
             subprocess.Popen(["cmd", "/c", "start", "", target], shell=False)
         elif SYSTEM == "Darwin":
-            target = MAC_APPS.get(name, app_name)
-            result = subprocess.run(["open", "-a", target], capture_output=True, text=True)
-            if result.returncode != 0:
+            if name in MAC_APPS and macos.open_app(MAC_APPS[name]):
+                return f"Launched {MAC_APPS[name]}."
+            launched = desktop.launch_start_app(app_name)  # anything in Applications, matched by name
+            if launched:
+                return launched
+            if not macos.open_app(app_name):
                 return f"Could not find an app called {app_name}."
         else:
             subprocess.Popen([name.replace(" ", "-")])
@@ -222,8 +241,13 @@ def media_control(action):
     if SYSTEM == "Windows":
         _press_key(VK[action])
     elif SYSTEM == "Darwin":
-        apple = {"play_pause": "playpause", "next": "next track", "previous": "previous track", "stop": "pause"}
-        subprocess.run(["osascript", "-e", f'tell application "Music" to {apple[action]}'], capture_output=True)
+        try:
+            app = macos.media(action)
+        except Exception as error:
+            return f"Couldn't control the music ({str(error)[:100]})."
+        if not app:
+            return "Nothing's playing in Spotify or Music. (Browser videos can be paused with the space bar.)"
+        return f"{app}: {action.replace('_', ' ')}."
     else:
         linux = {"play_pause": "play-pause", "next": "next", "previous": "previous", "stop": "stop"}
         subprocess.run(["playerctl", linux[action]], capture_output=True)
@@ -235,7 +259,7 @@ def lock_computer():
         import ctypes
         ctypes.windll.user32.LockWorkStation()
     elif SYSTEM == "Darwin":
-        subprocess.run(["pmset", "displaysleepnow"])
+        macos.lock_screen()
     else:
         subprocess.run(["loginctl", "lock-session"])
     return "Computer locked."
@@ -259,8 +283,13 @@ def system_status():
         plugged = "plugged in" if status.ACLineStatus == 1 else "on battery"
         return f"Battery at {percent} percent, {plugged}."
     if SYSTEM == "Darwin":
-        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout
-        return out.strip().splitlines()[-1] if out else "Battery information unavailable."
+        try:
+            percent, charging = macos.battery()
+        except Exception:
+            return "Battery information unavailable."
+        if percent is None:
+            return "No battery detected; running on mains power."
+        return f"Battery at {percent:.0f} percent, {'charging' if charging else 'on battery'}."
     try:
         capacity = Path("/sys/class/power_supply/BAT0/capacity").read_text().strip()
         state = Path("/sys/class/power_supply/BAT0/status").read_text().strip()
@@ -306,6 +335,9 @@ TOOLS = [
     _tool("remember", "Permanently remember a fact about the user or their preferences "
           "(e.g. 'my favourite team is Arsenal'). Write it as a short fact about the user.",
           {"fact": {"type": "string"}}, ["fact"]),
+    _tool("recall_memory", "Look up what you remember about the user on a topic (by meaning), e.g. 'my family', "
+          "'food I like'. Use when they ask what you know or remember about something.",
+          {"question": {"type": "string"}}, ["question"]),
     _tool("forget", "Forget remembered facts matching some words, or 'everything'.",
           {"what": {"type": "string"}}, ["what"]),
     _tool("list_memories", "List everything the user has asked JOEL to remember."),
@@ -388,13 +420,91 @@ TOOLS = [
           ["name", "steps"]),
     _tool("delete_routine", "Delete a routine.", {"name": {"type": "string"}}, ["name"]),
     _tool("list_routines", "List the user's routines."),
-    _tool("press_keys", "Press a keyboard shortcut in the user's current app, e.g. 'ctrl+b' (bold), 'ctrl+z' "
-          "(undo), 'f5' (start PowerPoint slideshow), 'right' (next slide), 'ctrl+s' (save), 'alt+tab'. "
-          "Use your knowledge of app shortcuts for requests like 'make it bold' or 'next slide'.",
+    _tool("press_keys", ("Press a keyboard shortcut in the user's current app. This is a Mac, so use cmd for "
+          "shortcuts: 'cmd+b' (bold), 'cmd+z' (undo), 'cmd+shift+return' (PowerPoint slideshow), 'right' "
+          "(next slide), 'cmd+s' (save), 'cmd+tab'. " if SYSTEM == "Darwin" else
+          "Press a keyboard shortcut in the user's current app, e.g. 'ctrl+b' (bold), 'ctrl+z' "
+          "(undo), 'f5' (start PowerPoint slideshow), 'right' (next slide), 'ctrl+s' (save), 'alt+tab'. ")
+          + "Use your knowledge of app shortcuts for requests like 'make it bold' or 'next slide'.",
           {"keys": {"type": "string"}, "times": {"type": "integer"}}, ["keys"]),
     _tool("tidy_downloads", "Sort the Downloads folder into subfolders by type. First call without confirmed to "
           "get the plan, then with confirmed=true after the user agrees.", {"confirmed": {"type": "boolean"}}),
     _tool("undo_tidy", "Undo the last Downloads tidy-up."),
+    # ---- files (only inside Desktop, Documents, Downloads by default; every change can be undone)
+    _tool("find_files", "Find files by name in the user's Desktop, Documents and Downloads.",
+          {"name": {"type": "string"}, "kind": {"type": "string", "description": "optional: pdf, word, excel, photo..."}},
+          ["name"]),
+    _tool("read_file", "Read a text, Word, PDF, PowerPoint, CSV or Excel file's contents (to answer questions about it "
+          "or summarise it).", {"name": {"type": "string", "description": "File name or part of it."}}, ["name"]),
+    _tool("create_file", "Create a new text/markdown file (or .docx) with some text.",
+          {"name": {"type": "string"}, "text": {"type": "string"},
+           "folder": {"type": "string", "description": "Desktop, Documents, Downloads or a subfolder like 'Documents/Work'."}},
+          ["name"]),
+    _tool("move_file", "Move a file to another folder.", {"name": {"type": "string"}, "to_folder": {"type": "string"}},
+          ["name", "to_folder"]),
+    _tool("rename_file", "Rename a file.", {"name": {"type": "string"}, "new_name": {"type": "string"}},
+          ["name", "new_name"]),
+    _tool("copy_file", "Copy a file (to another folder, or next to itself).",
+          {"name": {"type": "string"}, "to_folder": {"type": "string"}}, ["name"]),
+    _tool("trash_file", "Move a file to the Recycle Bin/Trash (asks the user first).", {"name": {"type": "string"}},
+          ["name"]),
+    _tool("undo_file_action", "Undo the last file change (create, move, rename, copy, trash, or an Excel/Word edit)."),
+    _tool("watch_folder", "Set up a rule that sorts new files as they arrive, e.g. move new PDFs from Downloads to "
+          "Documents/Invoices. Asks the user to approve once.",
+          {"folder": {"type": "string"}, "destination": {"type": "string"},
+           "kinds": {"type": "string", "description": "e.g. 'pdf', 'photo, video', or empty for all files"}},
+          ["folder", "destination"]),
+    _tool("list_watch_rules", "List the watched-folder rules."),
+    _tool("remove_watch_rule", "Stop a watched-folder rule by its number.", {"number": {"type": "integer"}}, ["number"]),
+    # ---- Excel & Word
+    _tool("excel_read", "Read an Excel sheet (optionally a range like 'A1:D20').",
+          {"name": {"type": "string"}, "sheet": {"type": "string"}, "cells": {"type": "string"}}, ["name"]),
+    _tool("excel_create", "Create an Excel file from rows (first row = headers).",
+          {"name": {"type": "string"}, "rows": {"type": "array", "items": {"type": "array", "items": {}}},
+           "folder": {"type": "string"}}, ["name"]),
+    _tool("excel_edit", "Change an Excel file: set a cell or range's value, add a row, or format it (bold, fill "
+          "colour like '#FFFF00', number format like '0.00' or 'dd/mm/yyyy'). A backup is kept for undo.",
+          {"name": {"type": "string"}, "cell": {"type": "string", "description": "e.g. B2 or A1:C1"},
+           "value": {}, "sheet": {"type": "string"}, "bold": {"type": "boolean"}, "fill": {"type": "string"},
+           "append_row": {"type": "array", "items": {}}, "number_format": {"type": "string"}}, ["name"]),
+    _tool("word_read", "Read a Word document.", {"name": {"type": "string"}}, ["name"]),
+    _tool("word_create", "Create a Word document. Lines starting '# ' become headings, '- ' bullet points.",
+          {"name": {"type": "string"}, "text": {"type": "string"}, "folder": {"type": "string"},
+           "title": {"type": "string"}}, ["name", "text"]),
+    _tool("word_edit", "Change a Word document: append text or a heading, replace words, or make matching text "
+          "bold / a font size. A backup is kept for undo.",
+          {"name": {"type": "string"}, "append": {"type": "string"}, "heading": {"type": "string"},
+           "find": {"type": "string"}, "replace": {"type": "string"}, "bold": {"type": "boolean"},
+           "font_size": {"type": "number"}}, ["name"]),
+    # ---- web
+    _tool("read_webpage", "Read a web page's text (to summarise it or answer from it).", {"url": {"type": "string"}},
+          ["url"]),
+    _tool("browser_open", "Open a page in JOEL's own browser window, for web tasks that need clicking or forms "
+          "(not just reading). Returns the page text, links and fields.", {"url": {"type": "string"}}, ["url"]),
+    _tool("browser_read", "Read the page currently open in JOEL's browser."),
+    _tool("browser_click", "Click a link or button (by its text) in JOEL's browser.", {"text": {"type": "string"}},
+          ["text"]),
+    _tool("browser_type", "Type into a field (by its label/placeholder) in JOEL's browser; press_enter submits.",
+          {"field": {"type": "string"}, "text": {"type": "string"}, "press_enter": {"type": "boolean"}},
+          ["field", "text"]),
+    _tool("browser_back", "Go back a page in JOEL's browser."),
+    _tool("browser_close", "Close JOEL's browser."),
+    # ---- any app
+    _tool("app_look", "List the buttons, fields, links, tabs and menus of the app window in front, so you can "
+          "click things by name. Use before app_click."),
+    _tool("app_click", "Click a button/link/tab by its name in the app in front.", {"name": {"type": "string"}},
+          ["name"]),
+    _tool("app_menu", "Use the menu bar of the app in front, e.g. 'File > Export > PDF'.", {"path": {"type": "string"}},
+          ["path"]),
+    _tool("dark_mode", "Turn the computer's dark mode on, off or toggle it.",
+          {"state": {"type": "string", "enum": ["on", "off", "toggle"]}}),
+    # ---- Obsidian
+    _tool("vault_search", "Search the user's Obsidian vault notes.", {"query": {"type": "string"}}, ["query"]),
+    _tool("vault_read", "Read a note from the Obsidian vault.", {"name": {"type": "string"}}, ["name"]),
+    _tool("vault_list", "List notes in the Obsidian vault (optionally in a folder).", {"folder": {"type": "string"}}),
+    _tool("vault_save", "Save a new note to the Obsidian vault, or append to one (asks the user first).",
+          {"title": {"type": "string", "description": "Note name, may include a folder like 'Work/Ideas'."},
+           "text": {"type": "string"}, "append": {"type": "boolean"}}, ["title", "text"]),
     _tool("power_action", "Shut down, restart, sign out, or cancel a pending shutdown. Needs confirmed=true "
           "after the user agrees (except cancel).",
           {"action": {"type": "string", "enum": ["shutdown", "restart", "logoff", "cancel"]},
@@ -481,6 +591,7 @@ FUNCTIONS = {
     "set_brightness": features.set_brightness, "random_choice": features.random_choice,
     "sleep_computer": features.sleep_computer, "look_at_screen": features.look_at_screen,
     "search_conversations": features.search_conversations, "clear_history": features.clear_history,
+    "recall_memory": features.recall_memory,
     "check_email": accounts.check_email, "read_email": accounts.read_email, "send_email": accounts.send_email,
     "find_email_address": accounts.find_email_address, "calendar_events": accounts.calendar_events,
     "play_on_spotify": accounts.play_on_spotify,
@@ -502,7 +613,46 @@ FUNCTIONS = {
     "browser_tab": desktop.browser_tab,
 }
 
+import abilities  # noqa: E402
+import appcontrol  # noqa: E402
+import browser  # noqa: E402
+import files  # noqa: E402
+import office  # noqa: E402
+import vault  # noqa: E402
+
+FUNCTIONS.update({
+    "find_files": files.find_files, "read_file": files.read_file, "create_file": files.create_file,
+    "move_file": files.move_file, "rename_file": files.rename_file, "copy_file": files.copy_file,
+    "trash_file": files.trash_file, "undo_file_action": files.undo_file_action, "watch_folder": files.watch_folder,
+    "list_watch_rules": files.list_watch_rules, "remove_watch_rule": files.remove_watch_rule,
+    "excel_read": office.excel_read, "excel_create": office.excel_create, "excel_edit": office.excel_edit,
+    "word_read": office.word_read, "word_create": office.word_create, "word_edit": office.word_edit,
+    "read_webpage": abilities.read_webpage, "dark_mode": abilities.dark_mode,
+    "browser_open": browser.browser_open, "browser_read": browser.browser_read, "browser_click": browser.browser_click,
+    "browser_type": browser.browser_type, "browser_back": browser.browser_back, "browser_close": browser.browser_close,
+    "app_look": appcontrol.app_look, "app_click": appcontrol.app_click, "app_menu": appcontrol.app_menu,
+    "vault_search": vault.vault_search, "vault_read": vault.vault_read, "vault_list": vault.vault_list,
+    "vault_save": vault.vault_save,
+})
+
+if SYSTEM == "Darwin":  # Apple's own apps
+    TOOLS += [
+        _tool("apple_note", "Add a note to Apple Notes (when the user says 'in Notes' / 'Apple Notes').",
+              {"title": {"type": "string"}, "body": {"type": "string"}}, ["title"]),
+        _tool("notes_read", "Search and read Apple Notes.", {"query": {"type": "string"}}),
+        _tool("apple_reminder", "Add a reminder to Apple Reminders (syncs to their iPhone), optionally with a time.",
+              {"text": {"type": "string"}, "when": {"type": "string"}}, ["text"]),
+        _tool("send_text", "Send an iMessage/text through the Messages app (the user approves every text).",
+              {"to": {"type": "string", "description": "Saved contact name or phone number."},
+               "message": {"type": "string"}}, ["to", "message"]),
+    ]
+    FUNCTIONS.update({"apple_note": abilities.apple_note, "notes_read": abilities.notes_read,
+                      "apple_reminder": abilities.apple_reminder, "send_text": abilities.send_text})
+
 desktop.preload()  # read the Start menu in the background so "open <app>" is instant
+
+
+on_tool = None  # set by JOEL: lets the HUD light up the part of his "brain" each tool belongs to
 
 
 def run(name, arguments):
@@ -510,6 +660,16 @@ def run(name, arguments):
     function = FUNCTIONS.get(name)
     if function is None:
         return f"Unknown tool {name}"
+    import safety
+    verdict = safety.check_tool(name, arguments or {})  # approvals, blocked apps, secrets, injection guard
+    if verdict:
+        print(f"[safety] {name}: {verdict}")
+        return verdict
+    if on_tool:
+        try:
+            on_tool(name)
+        except Exception:
+            pass
     try:
         return str(function(**(arguments or {})))
     except Exception as error:

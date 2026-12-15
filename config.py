@@ -20,7 +20,8 @@ USER_TITLE = "sir"   # or your name, e.g. "Alex" - he'll use it casually
 # Your city, used for the weather and to give JOEL local context.
 CITY = "London"   # change to your city
 
-# Which AI powers JOEL's brain. Easiest way to change it: double-click set_api_key.bat.
+# Which AI powers JOEL's brain. Easiest way to change it: double-click set_api_key.bat (Windows)
+# or set_api_key.command (Mac).
 #   "groq"       = free             (key: https://console.groq.com/keys)
 #   "openai"     = ChatGPT models   (key: https://platform.openai.com/api-keys)
 #   "anthropic"  = Claude           (key: https://console.anthropic.com)
@@ -155,9 +156,17 @@ PREFERRED_VOICES = ["daniel", "george", "ryan", "en_gb", "en-gb", "british", "uk
 # Speak replies as they're being written (starts talking sooner). False = wait for the full reply.
 STREAM_REPLIES = True
 
-# HUD colour theme: "arc" (blue), "iron" (red & gold), "frost" (white), "matrix" (green), "stealth" (purple).
-# You can also just say "Joel, change the theme to iron".
-THEME = "arc"
+# HUD colour theme: "violet" (default), "arc" (blue), "iron" (red & gold), "frost" (white), "matrix" (green),
+# "stealth" (purple & pink), or any colour. You can also just say "Joel, change the theme to iron",
+# or pick one from the HUD's Menu button.
+THEME = "violet"
+
+# Temperature in the HUD and weather answers: "C" (Celsius) or "F" (Fahrenheit).
+TEMPERATURE_UNIT = "C"
+
+# The HUD's "Tokens" line shows how much of this daily allowance JOEL's brain has used today.
+# It's only a display (nothing stops at the limit) - set it to your provider's daily limit if you like.
+DAILY_TOKEN_BUDGET = 1_000_000
 
 # Scrolling news headlines in the HUD.
 NEWS_TICKER = True
@@ -183,3 +192,16 @@ COUNTRY_CODE = "+44"
 # Say "Joel, clear my history" to delete all of it.
 HISTORY_DAYS = 30     # forget conversations older than this
 HISTORY_MAX = 500     # and never keep more than this many exchanges
+
+# What happens when the daily token limit above is reached: "ask" (a pop-up asks whether to carry on today),
+# "warn" (just a warning), or "stop" (no more AI replies until tomorrow). JOEL warns at 80% either way.
+TOKEN_LIMIT_ACTION = "ask"
+
+# Optional: your Obsidian vault folder, e.g. r"C:\Users\you\Documents\MyVault" or "~/Documents/MyVault".
+# JOEL can then search, read and (with your OK) add to your notes, and keeps a Markdown copy of your
+# conversations and his memory in the vault's JOEL folder.
+OBSIDIAN_VAULT = ""
+
+# Folders JOEL may create, move, rename, copy and trash files in ("Desktop", "Documents", "Downloads"
+# are the defaults; add full paths for others).
+FILE_FOLDERS = ["Desktop", "Documents", "Downloads"]

@@ -1,8 +1,8 @@
 """
 JOEL desktop control: find and open files, folders and apps, manage windows and browser tabs.
 
-Window and tab control use Windows' own APIs (no extra installs). File and folder search
-works on every system.
+Window and tab control use Windows' own APIs on Windows and AppleScript on a Mac (see macos.py),
+with no extra installs. File and folder search works on every system.
 """
 
 import ctypes
@@ -16,7 +16,10 @@ import threading
 import time
 from pathlib import Path
 
+import macos
+
 SYSTEM = platform.system()
+IS_MAC = SYSTEM == "Darwin"
 HOME = Path.home()
 
 # =============================================================================== MATCHING
@@ -78,7 +81,8 @@ KIND_EXTENSIONS = {
 }
 SKIP_FOLDERS = {"node_modules", ".git", "__pycache__", "venv", ".venv", "appdata", "$recycle.bin",
                 "site-packages", "cache", ".cache", "temp", "tmp"}
-PERSONAL_FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]
+PERSONAL_FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Movies"]
+ICLOUD_DRIVE = HOME / "Library" / "Mobile Documents" / "com~apple~CloudDocs"
 
 
 _known_folders_cache = None
@@ -126,6 +130,10 @@ def _windows_known_folders():
 def personal_folders():
     """The user's main folders, including OneDrive copies. The real (Windows) ones come first."""
     bases = [HOME] + sorted(p for p in HOME.glob("OneDrive*") if p.is_dir())
+    if IS_MAC:  # iCloud Drive (its own Desktop/Documents when "Desktop & Documents" syncing is on)
+        bases += [ICLOUD_DRIVE] if ICLOUD_DRIVE.is_dir() else []
+        bases += sorted(p for p in (HOME / "Library" / "CloudStorage").glob("*") if p.is_dir()) \
+            if (HOME / "Library" / "CloudStorage").is_dir() else []
     roots = [f for f in _windows_known_folders().values() if f.is_dir()]
     for base in bases:
         for name in PERSONAL_FOLDERS:
@@ -225,7 +233,7 @@ def open_file(name, kind=None):
 KNOWN_FOLDERS = {
     "desktop": "Desktop", "documents": "Documents", "my documents": "Documents",
     "downloads": "Downloads", "pictures": "Pictures", "photos": "Pictures",
-    "music": "Music", "videos": "Videos",
+    "music": "Music", "videos": "Movies" if IS_MAC else "Videos", "movies": "Movies",
 }
 
 
@@ -237,6 +245,23 @@ def open_folder(name):
     if key in ("recycle bin", "bin", "trash") and SYSTEM == "Windows":
         subprocess.Popen(["explorer.exe", "shell:RecycleBinFolder"])
         return "Opened the Recycle Bin."
+    if IS_MAC and key in ("trash", "bin", "recycle bin", "rubbish bin"):
+        subprocess.Popen(["open", str(HOME / ".Trash")])
+        return "Opened the Trash."
+    if IS_MAC and key in ("this mac", "my mac", "computer", "my computer", "this pc"):
+        subprocess.Popen(["osascript", "-e", 'tell application "Finder" to open computer container',
+                          "-e", 'tell application "Finder" to activate'])
+        return "Opened your Mac in Finder."
+    if IS_MAC and key in ("applications", "apps"):
+        open_path("/Applications")
+        return "Opened your Applications folder."
+    if IS_MAC and key in ("icloud", "icloud drive") and ICLOUD_DRIVE.is_dir():
+        open_path(str(ICLOUD_DRIVE))
+        return "Opened iCloud Drive."
+    if key in ("screenshots", "screenshot", "screen shots") and IS_MAC:
+        folder = macos.screenshot_folder()
+        open_path(str(folder))
+        return f"Opened {folder.name}, where your Mac saves screenshots."
     if key in ("screenshots", "screenshot", "screen shots"):
         pictures = _windows_known_folders().get("Pictures", HOME / "Pictures")
         for folder in (pictures / "Screenshots", HOME / "Pictures" / "Screenshots"):
@@ -314,10 +339,19 @@ def _load_start_apps():
 def preload():
     if SYSTEM == "Windows":
         threading.Thread(target=_load_start_apps, daemon=True).start()
+    elif IS_MAC:
+        threading.Thread(target=macos.installed_apps, daemon=True).start()
 
 
 def launch_start_app(name):
-    """Launch any Start-menu app by spoken name. Returns a message, or None if not found."""
+    """Launch any Start-menu app (Windows) or installed app (Mac) by spoken name. Returns a message, or None."""
+    if IS_MAC:
+        apps = macos.installed_apps()
+        matches = best_matches(name, list(apps), minimum=70, limit=1)
+        if not matches:
+            return None
+        app_name = matches[0][1]
+        return f"Launched {app_name}." if macos.open_app(apps[app_name]) else None
     if SYSTEM != "Windows":
         return None
     apps = _load_start_apps()
@@ -341,13 +375,17 @@ IGNORED_TITLES = {"Program Manager", "Windows Input Experience", "Microsoft Text
 
 
 def _require_windows():
-    if SYSTEM != "Windows":
-        raise RuntimeError("Window control is only available on Windows in this version.")
+    if SYSTEM not in ("Windows", "Darwin"):
+        raise RuntimeError("Window control is only available on Windows and macOS in this version.")
 
 
 def hotkey(*names):
-    """Press a key combination, e.g. hotkey('ctrl', 'w')."""
+    """Press a key combination, e.g. hotkey('ctrl', 'w'). On a Mac the names are taken literally
+    (so use 'cmd' for Command shortcuts)."""
     _require_windows()
+    if IS_MAC:
+        macos.press(list(names))
+        return
     user32 = ctypes.windll.user32
     codes = [VK[n] for n in names]
     for code in codes:
@@ -359,8 +397,11 @@ def hotkey(*names):
 
 
 def list_window_handles():
-    """Visible top-level windows as (handle, title)."""
+    """Visible top-level windows as (handle, title). On a Mac the handle is (pid, window title)
+    and the title is 'Window title - App'."""
     _require_windows()
+    if IS_MAC:
+        return macos.list_windows()
     from ctypes import wintypes
     user32, dwmapi = ctypes.windll.user32, ctypes.windll.dwmapi
     found = []
@@ -386,6 +427,8 @@ def list_window_handles():
 
 
 def _window_title(hwnd):
+    if IS_MAC:
+        return macos._front_window_title(hwnd[0])
     user32 = ctypes.windll.user32
     length = user32.GetWindowTextLengthW(hwnd)
     buffer = ctypes.create_unicode_buffer(length + 1)
@@ -394,6 +437,9 @@ def _window_title(hwnd):
 
 
 def focus_window(hwnd):
+    if IS_MAC:
+        macos.focus(hwnd)
+        return
     user32 = ctypes.windll.user32
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, 9)  # SW_RESTORE
@@ -434,6 +480,8 @@ def window_action(name, action):
         _require_windows()
     except RuntimeError as error:
         return str(error)
+    if IS_MAC:
+        return _mac_window_action(name, action)
     user32 = ctypes.windll.user32
     if action == "show_desktop":
         hotkey("win", "d")
@@ -464,6 +512,32 @@ def window_action(name, action):
     return f"{past} {title}."
 
 
+def _mac_window_action(name, action):
+    try:
+        if action == "show_desktop":
+            macos.hide_other_apps()
+            return "Showing the desktop."
+        if name and name.lower().strip() not in ("this", "this window", "current", "current window", "it"):
+            window = find_window(name)
+            if not window:
+                return f"No open window matches '{name}'."
+            handle, title = window
+        else:
+            handle, app = macos.user_window()
+            if not handle:
+                return "Tell me which window you mean, for example 'minimise Safari'."
+            title = handle[1] or app
+        if action not in ("minimize", "maximize", "restore", "close"):
+            return f"Unknown window action {action}."
+        macos.window_action(handle, action)
+    except PermissionError as error:
+        return str(error)
+    except Exception as error:
+        return f"macOS wouldn't let me do that ({str(error)[:120]})."
+    past = {"minimize": "Minimised", "maximize": "Maximised", "restore": "Restored", "close": "Closed"}[action]
+    return f"{past} {title}."
+
+
 # =================================================================================== TABS
 def _browser_window():
     windows = list_window_handles()
@@ -477,11 +551,58 @@ def _browser_window():
     return None
 
 
+MAC_TAB_KEYS = {
+    "new": ("cmd", "t"), "close": ("cmd", "w"), "next": ("ctrl", "tab"), "previous": ("ctrl", "shift", "tab"),
+    "reopen": ("cmd", "shift", "t"), "refresh": ("cmd", "r"), "back": ("cmd", "["), "forward": ("cmd", "]"),
+}
+
+
+def _mac_browser_tab(action, number=None, name=None):
+    handle, app = macos.front_browser()
+    if not handle:
+        if action == "new":
+            import webbrowser
+            webbrowser.open("about:blank")
+            return "Opened a new browser window."
+        return "No browser window is open."
+    macos.focus((handle[0], ""))
+    if action == "find" and name:
+        seen = set()
+        for _ in range(40):
+            title = macos._front_window_title(handle[0])
+            if match_score(name, title) >= 60:
+                return f"Switched to the tab: {title}."
+            if title in seen:
+                break
+            seen.add(title)
+            macos.press(["ctrl", "tab"])
+            time.sleep(0.25)
+        return f"I couldn't find a tab matching '{name}'."
+    if action == "number":
+        n = max(1, min(9, int(number or 1)))
+        macos.press(["cmd", str(n)])
+        return "Switched to the last tab." if n == 9 else f"Switched to tab {n}."
+    if action not in MAC_TAB_KEYS:
+        return f"Unknown tab action {action}."
+    macos.press(list(MAC_TAB_KEYS[action]))
+    words = {"new": "Opened a new tab", "close": "Closed the tab", "next": "Next tab",
+             "previous": "Previous tab", "reopen": "Reopened the last closed tab",
+             "refresh": "Refreshed the page", "back": "Went back", "forward": "Went forward"}
+    return words[action] + f" in {app}."
+
+
 def browser_tab(action, number=None, name=None):
     try:
         _require_windows()
     except RuntimeError as error:
         return str(error)
+    if IS_MAC:
+        try:
+            return _mac_browser_tab(action, number, name)
+        except PermissionError as error:
+            return str(error)
+        except Exception as error:
+            return f"macOS wouldn't let me do that ({str(error)[:120]})."
     browser = _browser_window()
     if not browser:
         if action == "new":
@@ -523,6 +644,12 @@ def browser_tab(action, number=None, name=None):
 
 def active_window_title():
     """Title of the window the user is working in (skipping JOEL's own HUD)."""
+    if IS_MAC:
+        try:
+            handle, app = macos.user_window()
+            return (f"{handle[1]} - {app}" if handle[1] else app) if handle else ""
+        except Exception:
+            return ""
     if SYSTEM != "Windows":
         return ""
     try:
@@ -540,6 +667,12 @@ def active_window_title():
 
 def active_window_handle():
     """(handle, title) of the window the user is working in, skipping JOEL's HUD."""
+    if IS_MAC:
+        try:
+            handle, app = macos.user_window()
+            return (handle, (f"{handle[1]} - {app}" if handle[1] else app)) if handle else (None, "")
+        except Exception:
+            return None, ""
     if SYSTEM != "Windows":
         return None, ""
     front = ctypes.windll.user32.GetForegroundWindow()

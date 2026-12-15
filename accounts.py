@@ -1,6 +1,6 @@
 """
 JOEL account skills: Gmail (read, search, send), Outlook Calendar (read-only, via its private
-ICS link) and Spotify (search). Set the accounts up with connect_accounts.bat.
+ICS link) and Spotify (search). Set the accounts up with connect_accounts.bat (Windows) or connect_accounts.command (Mac).
 
 Gmail uses an "app password" (Google Account > Security > 2-Step Verification > App passwords),
 not your normal password. Nothing is ever sent without JOEL reading it back and you confirming.
@@ -14,6 +14,7 @@ import os
 import platform
 import re
 import smtplib
+import subprocess
 import ssl
 import time
 import urllib.parse
@@ -21,6 +22,9 @@ import urllib.request
 import webbrowser
 from email.header import decode_header, make_header
 from email.message import EmailMessage
+from pathlib import Path
+
+from macos import script_name
 
 SYSTEM = platform.system()
 _last_list = []  # message ids from the most recent check_email, so "read the second one" works
@@ -32,7 +36,7 @@ def _gmail_login():
     address = os.environ.get("GMAIL_ADDRESS", "").strip()
     password = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
     if not address or not password:
-        raise RuntimeError("Gmail isn't connected yet. Double-click connect_accounts.bat in the JOEL folder.")
+        raise RuntimeError(f"Gmail isn't connected yet. Double-click {script_name('connect_accounts')} in the JOEL folder.")
     return address, password
 
 
@@ -42,7 +46,7 @@ def _imap():
     try:
         box.login(address, password)
     except imaplib.IMAP4.error:
-        raise RuntimeError("Gmail rejected the login. Check the app password with connect_accounts.bat.")
+        raise RuntimeError(f"Gmail rejected the login. Check the app password with {script_name('connect_accounts')}.")
     return box
 
 
@@ -229,7 +233,7 @@ def send_email(to, subject, body, confirmed=False):
             smtp.login(address, password)
             smtp.send_message(message)
     except smtplib.SMTPAuthenticationError:
-        return "Gmail rejected the login. Check the app password with connect_accounts.bat."
+        return f"Gmail rejected the login. Check the app password with {script_name('connect_accounts')}."
     except Exception as error:
         print(f"[email] {type(error).__name__}: {error}")
         return f"Couldn't send the email: {error}"
@@ -241,12 +245,12 @@ def send_email(to, subject, body, confirmed=False):
 def _calendar_events(start, end):
     url = os.environ.get("OUTLOOK_CALENDAR_ICS", "").strip()
     if not url:
-        raise RuntimeError("Your calendar isn't connected yet. Double-click connect_accounts.bat in the JOEL folder.")
+        raise RuntimeError(f"Your calendar isn't connected yet. Double-click {script_name('connect_accounts')} in the JOEL folder.")
     try:
         import icalendar
         import recurring_ical_events
     except ImportError:
-        raise RuntimeError("Calendar support needs an update: double-click update_joel.bat.")
+        raise RuntimeError(f"Calendar support needs an update: double-click {script_name('update_joel')}.")
     if time.time() - _calendar_cache["time"] > 600 or _calendar_cache["data"] is None:
         url = url.replace("webcal://", "https://")
         request = urllib.request.Request(url, headers={"User-Agent": "JOEL-assistant"})
@@ -338,5 +342,9 @@ def play_on_spotify(query):
                     "song, but pause, skip and volume work.")
         except OSError:
             pass
+    if SYSTEM == "Darwin" and Path("/Applications/Spotify.app").exists():
+        subprocess.Popen(["open", "spotify:search:" + urllib.parse.quote(query)])
+        return (f"Opened Spotify search for '{query}'. On a free account I can't press play on a specific "
+                "song, but pause, skip and volume work.")
     webbrowser.open("https://open.spotify.com/search/" + urllib.parse.quote(query))
     return f"Opened Spotify web search for '{query}'."

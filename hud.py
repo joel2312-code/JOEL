@@ -41,6 +41,8 @@ THEMES = {
               "error": "#ff6b6b", "awake": "#c8ffe0", "translating": "#d6c8ff"},
     "matrix": {"booting": "#1f7a3a", "listening": "#00ff66", "thinking": "#b6ff00", "speaking": "#7dffb0",
                "error": "#ff3355", "awake": "#00ffcc", "translating": "#66ffcc"},
+    "violet": {"booting": "#6f5fc4", "listening": "#9a86ff", "thinking": "#b79bff", "speaking": "#c4b5ff",
+               "error": "#ff5468", "awake": "#a9f0ff", "translating": "#e39bff"},
     "stealth": {"booting": "#5a4b8a", "listening": "#9d7bff", "thinking": "#ff7bd5", "speaking": "#c3a6ff",
                 "error": "#ff4d6d", "awake": "#7bffd9", "translating": "#ffa6f0"},
 }

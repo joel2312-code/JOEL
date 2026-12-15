@@ -5,4 +5,4 @@ if [ ! -f venv/bin/activate ]; then
   exit 1
 fi
 source venv/bin/activate
-python joel.py
+python supervisor.py

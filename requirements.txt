@@ -11,3 +11,11 @@ pypdf
 onnxruntime
 huggingface_hub
 miniaudio
+certifi
+qrcode
+pystray
+Pillow
+tokenizers
+openpyxl
+python-docx
+uiautomation; sys_platform == "win32"

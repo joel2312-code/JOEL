@@ -14,10 +14,18 @@ version or commit you tested. You'll get a reply as soon as the maintainer can m
 - **Your voice and words go to your chosen providers.** Speech and chat content are sent to the AI and speech
   services you configure. Choose `ollama` as the brain if you want the AI side to stay entirely on your machine.
 
-## Experimental: phone companion (`companion.py`)
-The companion server is **not started by default**. If you wire it up, note that it listens on **all network
-interfaces** (so a phone on your Wi-Fi can reach it) and is protected only by a secret code in the URL.
-Use it on trusted networks only.
+## Phone companion (`companion.py`)
+The companion page is **off until you click "Show QR" in the HUD**. While it is on, it listens on all network
+interfaces but only answers devices on a private network (home Wi-Fi). Every request needs the secret key from
+the QR code; five wrong keys lock a device out for 15 minutes, and 30 wrong keys switch the companion off until
+JOEL restarts. Anything risky a phone asks for still needs your approval on the computer. Use it only on
+networks you trust.
+
+## Approvals and safety rules
+Risky actions (sending email or texts, deleting, power actions, risky buttons, new memories) show a native
+Allow / Don't Allow dialog that defaults to **Don't Allow**, and every answer is logged. JOEL never types or
+stores passwords, card numbers or API keys, and won't control password managers or System Settings. See
+`safety.py` for the full rules.
 
 ## If you leak a key
 Rotate it at the provider immediately, then remove it from your Git history. Deleting a file in a new commit does

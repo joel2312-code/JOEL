@@ -23,8 +23,10 @@ import zlib
 from pathlib import Path
 
 import config
+import macos
 
 SYSTEM = platform.system()
+IS_MAC = SYSTEM == "Darwin"
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 DATA.mkdir(exist_ok=True)
@@ -172,14 +174,9 @@ def due_reminders():
 
 # =============================================================================== MEMORY
 def remember(fact):
-    fact = fact.strip().rstrip(".")
-    with _lock:
-        facts = _load("memory.json", [])
-        if any(fact.lower() == f.lower() for f in facts):
-            return "I already know that."
-        facts.append(fact)
-        _save("memory.json", facts[-100:])
-    return f"I'll remember that {fact}."
+    import memory  # checks for secrets and near-duplicates
+    _saved, message = memory.add(fact)
+    return message
 
 
 def forget(what):
@@ -197,7 +194,14 @@ def forget(what):
 
 
 def memories():
-    return _load("memory.json", [])
+    import memory
+    return memory.facts()
+
+
+def recall_memory(question):
+    import memory
+    found = memory.recall(question)
+    return ("Related things I remember: " + "; ".join(found) + ".") if found else "I don't remember anything about that."
 
 
 def list_memories():
@@ -280,16 +284,27 @@ def take_screenshot():
         hotkey("win", "printscreen")  # Windows saves it to Pictures\Screenshots
         return "Screenshot saved to your Pictures, Screenshots folder."
     if SYSTEM == "Darwin":
-        path = Path.home() / "Desktop" / f"Screenshot {datetime.datetime.now():%Y-%m-%d %H.%M.%S}.png"
+        folder = macos.screenshot_folder()
+        path = folder / f"Screenshot {datetime.datetime.now():%Y-%m-%d at %H.%M.%S}.png"
         subprocess.run(["screencapture", "-x", str(path)])
-        return "Screenshot saved to your Desktop."
+        if not path.exists():
+            return macos.SCREEN_HELP
+        return f"Screenshot saved to your {folder.name} folder."
     return "Screenshots aren't supported on this system yet."
 
 
 def type_text(text):
-    """Type text into whichever window is in front (Windows)."""
+    """Type text into whichever window is in front."""
+    if IS_MAC:
+        try:
+            macos.focus_user_app()  # give focus back from the HUD if the command was typed there
+            time.sleep(0.3)
+            macos.type_text(text)
+        except PermissionError as error:
+            return str(error)
+        return f"Typed {len(text)} characters."
     if SYSTEM != "Windows":
-        return "Typing is only supported on Windows in this version."
+        return "Typing is only supported on Windows and macOS in this version."
     import ctypes
     from ctypes import wintypes
 
@@ -413,7 +428,7 @@ def icon_files():
 
 def create_shortcuts():
     """Add JOEL to the Desktop and Start menu (Windows, once)."""
-    flag = DATA / "joel_shortcuts_created"
+    flag = DATA / "joel_shortcuts_created_v2"
     if SYSTEM != "Windows" or flag.exists():
         return
     try:
@@ -421,7 +436,7 @@ def create_shortcuts():
         pythonw = Path(os.sys.executable).with_name("pythonw.exe")
         if not pythonw.exists():
             pythonw = Path(os.sys.executable)
-        script = BASE / "joel.py"
+        script = BASE / "supervisor.py"  # keeps JOEL running and adds the tray icon
         ps = (
             "$w = New-Object -ComObject WScript.Shell; "
             "foreach ($folder in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {"
@@ -443,7 +458,7 @@ def create_shortcuts():
 
 # ============================================================================ SYSTEM STATS
 class SystemStats:
-    """CPU, memory and battery, refreshed once a second (Windows APIs, /proc on Linux)."""
+    """CPU, memory and battery, refreshed once a second (Windows APIs, Mach calls on a Mac, /proc on Linux)."""
 
     def __init__(self):
         self.cpu = self.memory = None
@@ -459,10 +474,32 @@ class SystemStats:
         try:
             if SYSTEM == "Windows":
                 self._update_windows()
+            elif IS_MAC:
+                self._update_mac()
             elif SYSTEM == "Linux":
                 self._update_linux()
         except Exception:
             pass
+
+    def _update_mac(self):
+        try:
+            now = macos.cpu_ticks()
+            if self._last_cpu and now[1] > self._last_cpu[1]:
+                busy, total = now[0] - self._last_cpu[0], now[1] - self._last_cpu[1]
+                self.cpu = max(0.0, min(100.0, 100.0 * busy / total))
+            self._last_cpu = now
+        except Exception:
+            pass
+        try:
+            self.memory = macos.memory_percent()
+        except Exception:
+            pass
+        if time.time() - getattr(self, "_last_battery_check", 0) > 20:  # pmset is a process: not every second
+            self._last_battery_check = time.time()
+            try:
+                self.battery, self.charging = macos.battery()
+            except Exception:
+                pass
 
     def _update_windows(self):
         k32 = ctypes.windll.kernel32
@@ -555,9 +592,12 @@ def run_diagnostics():
     online = internet_ok()
     parts.append(f"internet connected, {int((time.time() - start) * 1000)} millisecond response" if online
                  else "no internet connection")
-    if SYSTEM == "Windows":
-        import ctypes
-        up = ctypes.windll.kernel32.GetTickCount64() // 1000
+    if SYSTEM in ("Windows", "Darwin"):
+        if IS_MAC:
+            up = macos.uptime_seconds()
+        else:
+            import ctypes
+            up = ctypes.windll.kernel32.GetTickCount64() // 1000
         parts.append(f"computer running for {up // 3600} hours {up % 3600 // 60} minutes")
     parts.append(f"{len(memories())} memories and {len(upcoming())} reminders stored")
     return "Diagnostics: " + "; ".join(parts) + "."
@@ -757,6 +797,9 @@ def copy_to_clipboard(text):
 
 def _focus_user_window():
     """If the HUD has focus (e.g. after typing a command), give it back to the user's window."""
+    if IS_MAC:
+        macos.focus_user_app()
+        return
     if SYSTEM != "Windows":
         return
     from desktop import list_window_handles, focus_window
@@ -771,8 +814,17 @@ def _focus_user_window():
 
 def get_selected_text():
     """Copy whatever is highlighted in the user's window, then put their clipboard back."""
+    if IS_MAC:
+        try:
+            selected = macos.selected_text()
+        except PermissionError as error:
+            return str(error)
+        if not selected.strip():
+            return "Nothing seems to be selected. Highlight some text first."
+        clipped = selected if len(selected) <= 6000 else selected[:6000] + " ... (cut off)"
+        return f"Selected text ({len(selected)} characters): {clipped}"
     if SYSTEM != "Windows":
-        return "Reading the selection is only supported on Windows in this version."
+        return "Reading the selection is only supported on Windows and macOS in this version."
     from desktop import hotkey
     try:
         previous = _clipboard_get()
@@ -812,6 +864,11 @@ def start_focus(minutes=25, task=""):
     if getattr(config, "FOCUS_SHOWS_DESKTOP", False) and SYSTEM == "Windows":
         from desktop import hotkey
         hotkey("win", "d")
+    elif getattr(config, "FOCUS_SHOWS_DESKTOP", False) and IS_MAC:
+        try:
+            macos.hide_other_apps()
+        except Exception:
+            pass
     return f"Focus session started for {minutes:g} minutes" + (f" on {task}" if task else "") + \
         ". I'll tell you when it's break time."
 
@@ -842,8 +899,13 @@ def stopwatch(action="start"):
 # =============================================================================== DISPLAY
 def set_brightness(level=None, change=None):
     """Laptop screen brightness (built-in displays only)."""
+    if IS_MAC:
+        try:
+            return macos.set_brightness(level, change)
+        except PermissionError as error:
+            return str(error)
     if SYSTEM != "Windows":
-        return "Brightness control is only supported on Windows in this version."
+        return "Brightness control is only supported on Windows and macOS in this version."
 
     def ps(command):
         return subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True,
@@ -968,8 +1030,16 @@ def _shrink(rgb, max_width=1280):
 
 def screen_image(scope="window"):
     """PNG of the user's current window (or whole screen), shrunk for the vision model."""
+    if IS_MAC:
+        rect, title = None, ""
+        if scope == "window":
+            handle, app = macos.user_window()
+            if handle:
+                title = f"{handle[1]} - {app}" if handle[1] else app
+                rect = macos.window_rect(handle)
+        return macos.capture_png(rect), title
     if SYSTEM != "Windows":
-        raise RuntimeError("Screen vision is only supported on Windows in this version.")
+        raise RuntimeError("Screen vision is only supported on Windows and macOS in this version.")
     rect = None
     title = ""
     if scope == "window":
@@ -1083,6 +1153,11 @@ def log_conversation(user, reply):
             _trim_history(path)
     except OSError:
         pass
+    try:
+        import vault
+        vault.mirror_conversation(user, reply)  # Markdown copy in the Obsidian vault, if one is set up
+    except Exception:
+        pass
 
 
 def _trim_history(path):
@@ -1178,6 +1253,23 @@ def search_conversations(query="", days=30):
     parts = [f"{w.strftime('%a %d %b %I:%M %p')}: you said '{i.get('user', '')}', I said '{str(i.get('joel', ''))[:160]}'"
              for _, w, i in sorted(found[:6], key=lambda f: f[1])]
     return "From past conversations: " + " | ".join(parts)
+
+
+# ============================================================================ TOKEN USAGE
+def add_tokens(count):
+    """Count the brain's tokens per day (for the HUD's 'Tokens' line). Keeps the last 30 days."""
+    today = datetime.date.today().isoformat()
+    with _lock:
+        usage = _load("token_usage.json", {})
+        usage[today] = int(usage.get(today, 0)) + max(0, int(count or 0))
+        for day in sorted(usage)[:-30]:
+            usage.pop(day, None)
+        _save("token_usage.json", usage)
+        return usage[today]
+
+
+def tokens_today():
+    return int(_load("token_usage.json", {}).get(datetime.date.today().isoformat(), 0))
 
 
 # ============================================================================= SETTINGS

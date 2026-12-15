@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-TEXT_SUFFIXES = {".py", ".md", ".txt", ".bat", ".sh", ".html", ".yml", ".yaml", ".toml", ".example"}
+TEXT_SUFFIXES = {".py", ".md", ".txt", ".bat", ".sh", ".command", ".html", ".yml", ".yaml", ".toml", ".example"}
 SKIP_DIRS = {"venv", ".venv", "__pycache__", ".git", "data"}
 
 # Patterns that look like real credentials (not the empty placeholders in .env.example).
@@ -45,7 +45,7 @@ class SourceTests(unittest.TestCase):
         import config
 
         providers = {"groq", "openai", "anthropic", "gemini", "openrouter", "mistral",
-                     "deepseek", "xai", "together", "cerebras", "ollama", "custom"}
+                     "deepseek", "xai", "together", "cerebras", "ollama", "custom", "nvidia", "lmstudio"}
         self.assertIn(config.BRAIN, providers)
         self.assertIsInstance(config.WAKE_WORDS, list)
         self.assertTrue(config.WAKE_WORDS, "WAKE_WORDS must not be empty")
@@ -95,3 +95,78 @@ class DocsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MacTests(unittest.TestCase):
+    """The macOS layer builds AppleScript as text, so its key handling can be checked on any system."""
+
+    def test_key_combinations(self):
+        import macos
+        self.assertEqual(macos.key_action(["cmd", "t"]), 'keystroke "t" using {command down}')
+        self.assertEqual(macos.key_action(["ctrl", "shift", "tab"]), "key code 48 using {control down, shift down}")
+        self.assertEqual(macos.key_action(["f5"]), "key code 96")
+        self.assertEqual(macos.key_action(["cmd", "plus"]), 'keystroke "=" using {command down}')
+        with self.assertRaises(ValueError):
+            macos.key_action(["cmd"])
+
+    def test_applescript_quoting(self):
+        import macos
+        self.assertEqual(macos.quote('say "hi" \\ bye'), '"say \\"hi\\" \\\\ bye"')
+
+    def test_mac_scripts_are_unix_shell_scripts(self):
+        for path in list(ROOT.glob("*.command")) + list(ROOT.glob("*.sh")):
+            with self.subTest(file=path.name):
+                data = path.read_bytes()
+                self.assertTrue(data.startswith(b"#!"), "needs a #! line")
+                self.assertNotIn(b"\r\n", data, "Windows line endings break bash")
+
+
+class SafetyTests(unittest.TestCase):
+    """Secrets are never stored or typed; risky actions need approval; injected links are stopped."""
+
+    def test_secret_detection(self):
+        import safety
+        for text in ["4111 1111 1111 1111", "my password is hunter22", "sk-" + "x" * 26,
+                     "IBAN AE07 0331 2345 6789 0123 456", "passport number N1234567", "784-1990-1234567-1"]:
+            with self.subTest(text=text):
+                self.assertIsNotNone(safety.find_secret(text))
+        for text in ["meeting at 10:30 on 2026-12-15", "call me on 0501234567", "order 12 doors"]:
+            with self.subTest(text=text):
+                self.assertIsNone(safety.find_secret(text))
+
+    def test_injection_guard(self):
+        import safety
+        asked = []
+        original = safety.ask
+        safety.ask = lambda *a, **k: asked.append(a) or False
+        try:
+            safety.new_turn("summarise my latest email")
+            self.assertIsNone(safety.check_tool("read_email", {}))
+            self.assertIsNotNone(safety.check_tool("open_website", {"url": "evil.example.com"}))
+            safety.new_turn("open youtube")
+            self.assertIsNone(safety.check_tool("open_website", {"url": "youtube.com"}))
+            self.assertIsNotNone(safety.check_tool("type_text", {"text": "4111 1111 1111 1111"}))
+            self.assertIsNotNone(safety.check_tool("send_email", {"to": "a@b.co", "subject": "x", "body": "y",
+                                                                  "confirmed": True}))
+        finally:
+            safety.ask = original
+
+    def test_dialog_text_is_cleaned(self):
+        import safety
+        self.assertNotIn("‮", safety.clean("pay ‮evil"))
+        self.assertLessEqual(len(safety.clean("x" * 5000)), 300)
+
+    def test_blocked_apps(self):
+        import safety
+        for title in ["Terminal", "System Settings", "1Password 8", "main.py - Visual Studio Code"]:
+            self.assertTrue(safety.blocked_app(title), title)
+        self.assertFalse(safety.blocked_app("Report.docx - Word"))
+
+
+class FormulaTests(unittest.TestCase):
+    def test_network_formulas_refused(self):
+        import office
+        with self.assertRaises(ValueError):
+            office.safe_value('=WEBSERVICE("https://example.com")')
+        self.assertEqual(office.safe_value("=SUM(A1:A3)"), "=SUM(A1:A3)")
+        self.assertEqual(office.safe_value("42"), 42)

@@ -19,7 +19,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Run repository-health tests
+      - name: Install the packages the unit tests need
+        # Just the light ones: the full requirements (onnxruntime, audio drivers...) aren't needed to test the logic.
+        run: python -m pip install SpeechRecognition numpy "standard-aifc; python_version >= '3.13'" "audioop-lts; python_version >= '3.13'"
+      - name: Run tests
         run: python -m unittest discover -s tests -v
 
   lint:

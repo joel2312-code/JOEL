@@ -1,0 +1,329 @@
+"""
+Unit tests for JOEL's own logic: the brain helpers (brain.py), the speech clean-up (audio.py), the
+"switch to Groq" commands (joel.py) and the error log (errlog.py).
+
+They need no microphone, no API keys and no internet. brain.py needs only the standard library; audio.py and
+joel.py also need SpeechRecognition and numpy (CI installs those), and their tests are skipped if those are missing.
+
+Run them with:  python -m unittest discover -s tests -v
+"""
+
+import importlib
+import io
+import os
+import sys
+import unittest
+import urllib.error
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import brain    # noqa: E402
+import config   # noqa: E402
+import errlog   # noqa: E402
+
+
+def optional(name):
+    try:
+        return importlib.import_module(name)
+    except ImportError:
+        return None
+
+
+audio = optional("audio")
+with redirect_stdout(io.StringIO()):
+    joel = optional("joel") if audio else None
+
+
+def http_error(headers=None):
+    return urllib.error.HTTPError("https://example.com", 429, "Too Many Requests", headers or {}, None)
+
+
+# ============================================================================ KEYS & PROVIDERS
+class ProviderKeyTests(unittest.TestCase):
+    def test_numbered_and_comma_separated_keys_in_order(self):
+        env = {"GROQ_API_KEY": "k1", "GROQ_API_KEY_3": "k3", "GROQ_API_KEY_2": " 'k2a', k2b ", "OTHER": "x"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(brain.provider_keys("groq"), ["k1", "k2a", "k2b", "k3"])
+
+    def test_duplicate_and_blank_keys_are_dropped(self):
+        with mock.patch.dict(os.environ, {"GROQ_API_KEY": "k1,,k1", "GROQ_API_KEY_2": "k1"}, clear=True):
+            self.assertEqual(brain.provider_keys("groq"), ["k1"])
+
+    def test_local_provider_has_no_key(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(brain.provider_keys("ollama"), [])
+
+    def test_claude_means_anthropic(self):
+        with mock.patch.object(config, "BRAIN", "Claude", create=True):
+            self.assertEqual(brain.brain_provider(), "anthropic")
+
+    def test_rotation_starts_with_main_brain_and_skips_unknown_names(self):
+        with mock.patch.object(config, "BRAIN", "gemini", create=True), \
+             mock.patch.object(config, "ROTATE_KEYS", True, create=True), \
+             mock.patch.object(config, "BRAIN_ROTATION", ["groq", "claude", "nonsense", "gemini"], create=True):
+            self.assertEqual(brain.rotation_providers(), ["gemini", "groq", "anthropic"])
+
+    def test_rotation_off_means_main_brain_only(self):
+        with mock.patch.object(config, "BRAIN", "groq", create=True), \
+             mock.patch.object(config, "ROTATE_KEYS", False, create=True):
+            self.assertEqual(brain.rotation_providers(), ["groq"])
+
+    def test_key_pool_tries_every_key_then_offline_backups(self):
+        env = {"GROQ_API_KEY": "g1,g2", "GEMINI_API_KEY": "m1"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+             mock.patch.object(config, "BRAIN", "groq", create=True), \
+             mock.patch.object(config, "ROTATE_KEYS", True, create=True), \
+             mock.patch.object(config, "BRAIN_ROTATION", "auto", create=True):
+            pool = brain.key_pool()
+        self.assertEqual([(s["provider"], s["key"]) for s in pool],
+                         [("groq", "g1"), ("groq", "g2"), ("gemini", "m1"), ("ollama", "none"), ("lmstudio", "none")])
+        self.assertEqual((pool[1]["number"], pool[1]["count"]), (2, 2))
+
+    def test_local_main_brain_needs_no_key(self):
+        with mock.patch.dict(os.environ, {}, clear=True), \
+             mock.patch.object(config, "BRAIN", "ollama", create=True), \
+             mock.patch.object(config, "ROTATE_KEYS", False, create=True):
+            self.assertEqual([(s["provider"], s["key"]) for s in brain.key_pool()], [("ollama", "none")])
+
+
+# ===================================================================================== MODELS
+class ModelChoiceTests(unittest.TestCase):
+    def test_chat_model_filter(self):
+        self.assertTrue(brain.is_chat_model("llama-3.3-70b-versatile"))
+        for model in ("whisper-large-v3", "meta-llama/llama-guard-4-12b", "text-embedding-3-small", "playai-tts"):
+            self.assertFalse(brain.is_chat_model(model), model)
+
+    def test_configured_model_is_used_when_available(self):
+        with mock.patch.object(brain, "groq_models", return_value=["a", "b"]):
+            self.assertEqual(brain.pick_groq_model("b", ["a"], lambda m: True), "b")
+
+    def test_preference_order_when_auto(self):
+        with mock.patch.object(brain, "groq_models", return_value=["x", "pref2", "pref1"]):
+            self.assertEqual(brain.pick_groq_model("auto", ["pref1", "pref2"], lambda m: True), "pref1")
+
+    def test_avoided_models_are_skipped(self):
+        with mock.patch.object(brain, "groq_models", return_value=["pref1", "pref2"]):
+            self.assertEqual(brain.pick_groq_model("pref1", ["pref1", "pref2"], lambda m: True, avoid={"pref1"}),
+                             "pref2")
+
+    def test_falls_back_to_any_candidate(self):
+        with mock.patch.object(brain, "groq_models", return_value=["whisper-x", "new-chat-model"]):
+            self.assertEqual(brain.pick_groq_model("auto", ["gone"], brain.is_chat_model), "new-chat-model")
+
+    def test_offline_model_list_uses_first_preference(self):
+        with mock.patch.object(brain, "groq_models", return_value=[]):
+            self.assertEqual(brain.pick_groq_model("auto", ["pref1", "pref2"], lambda m: True), "pref1")
+
+    def test_backup_providers_use_their_own_model(self):
+        with mock.patch.object(config, "BRAIN", "groq", create=True), \
+             mock.patch.object(config, "BRAIN_MODEL", "main-model", create=True), \
+             mock.patch.object(config, "BACKUP_MODELS", {"gemini": "gemini-x"}, create=True):
+            self.assertEqual(brain.configured_model("groq"), "main-model")
+            self.assertEqual(brain.configured_model("gemini"), "gemini-x")
+            self.assertEqual(brain.configured_model("openai"), "auto")
+
+
+# ============================================================================ REPLY CLEAN-UP
+class ReplyTests(unittest.TestCase):
+    def test_thoughts_are_never_spoken(self):
+        self.assertEqual(brain.strip_thoughts("<think>secret</think>Hello there."), "Hello there.")
+        self.assertEqual(brain.strip_thoughts("Hi. <thought>unfinished"), "Hi. ")
+        self.assertEqual(brain.clean_spoken("<thinking>half a note"), "")
+        self.assertEqual(brain.clean_spoken("Fine </think>"), "Fine")
+
+    def test_repeated_sentences_are_dropped(self):
+        reply = "The library closes early on Saturday evenings. On Saturday evenings the library closes early. Bye."
+        self.assertEqual(brain.remove_repeats(reply), "The library closes early on Saturday evenings. Bye.")
+        numbers = "Your flight leaves at 7:45 from gate 12. Remember: gate 12, 7:45. Safe travels."
+        self.assertEqual(brain.remove_repeats(numbers), "Your flight leaves at 7:45 from gate 12. Safe travels.")
+        self.assertEqual(brain.remove_repeats("Done. Done."), "Done.")
+
+    def test_is_repeat(self):
+        self.assertFalse(brain.is_repeat("Hello there friend.", []))
+        self.assertTrue(brain.is_repeat("Done.", ["Done."]))
+        self.assertFalse(brain.is_repeat("Something else entirely here.", ["Done."]))
+
+    def test_history_starts_with_a_user_message(self):
+        history = [{"role": "assistant", "content": "x"}, {"role": "tool", "content": "y"},
+                   {"role": "user", "content": [{"type": "image"}]}, {"role": "user", "content": "hi"},
+                   {"role": "assistant", "content": "hello"}]
+        self.assertEqual(brain.trim_history(history), history[3:])
+        self.assertEqual(brain.trim_history(history, limit=1), [])
+
+    def test_tool_history_signatures(self):
+        call = {"id": "1", "function": {}, "extra_content": {"google": {"thought_signature": "real"}}}
+        msgs = [{"role": "assistant", "tool_calls": [call, {"id": "2", "function": {}}]}]
+        other = brain.fit_tool_history(msgs, "groq")
+        self.assertNotIn("extra_content", other[0]["tool_calls"][0])
+        self.assertIn("extra_content", call, "the original history must not be changed")
+        self.assertEqual(brain.fit_tool_history(msgs, "gemini")[0]["tool_calls"][0], call)
+        unsigned = [{"role": "assistant", "tool_calls": [{"id": "3", "function": {}}]}]
+        fixed = brain.fit_tool_history(unsigned, "gemini")[0]["tool_calls"][0]
+        self.assertEqual(fixed["extra_content"]["google"]["thought_signature"], brain.SKIP_SIGNATURE)
+
+    def test_tools_for_picks_relevant_groups(self):
+        names = {t["name"] for t in brain.tools_for("turn the volume up")}
+        self.assertTrue(set(brain.TOOL_GROUPS["always"]) & names)
+        self.assertGreater(len(names), len({t["name"] for t in brain.tools_for("xyzzy")}))
+
+
+class SentenceSplitterTests(unittest.TestCase):
+    def split(self, *chunks):
+        out = []
+        splitter = brain.SentenceSplitter(out.append)
+        for chunk in chunks:
+            splitter.feed(chunk)
+        splitter.flush()
+        return out
+
+    def test_streamed_text_becomes_sentences(self):
+        self.assertEqual(self.split("The weather is sunny tod", "ay. It will rain tomorrow. Bye"),
+                         ["The weather is sunny today.", "It will rain tomorrow.", "Bye"])
+
+    def test_abbreviations_do_not_split(self):
+        self.assertEqual(self.split("I spoke to Dr. Smith about it today. Then I left."),
+                         ["I spoke to Dr. Smith about it today.", "Then I left."])
+
+    def test_thoughts_inside_a_stream_are_hidden(self):
+        self.assertEqual(self.split("<think>plan the ", "answer</think>Here is your answer today. Done."),
+                         ["Here is your answer today.", "Done."])
+
+
+class ColourTests(unittest.TestCase):
+    def test_colours(self):
+        self.assertEqual(brain.parse_colour("the iron theme"), "iron")
+        self.assertEqual(brain.parse_colour("#ABC"), "#aabbcc")
+        self.assertEqual(brain.parse_colour("rgb(255, 0, 16)"), "#ff0010")
+        self.assertEqual(brain.parse_colour("aqua colour"), "#00ffff")
+        self.assertIsNone(brain.parse_colour("rgb(300, 0, 0)"))
+        self.assertIsNone(brain.parse_colour("banana bread"))
+
+
+class RateLimitTests(unittest.TestCase):
+    def test_retry_after_header(self):
+        self.assertEqual(brain._retry_after(http_error({"Retry-After": "7"}), ""), 7.0)
+
+    def test_retry_after_in_body(self):
+        self.assertEqual(brain._retry_after(http_error(), '{"retryDelay": "12.5s"}'), 12.5)
+        self.assertEqual(brain._retry_after(http_error(), "Please try again in 1h2m3.5s."), 3723.5)
+        self.assertIsNone(brain._retry_after(http_error(), "no idea"))
+
+    def test_how_long(self):
+        self.assertEqual(brain._how_long(30), "30 seconds")
+        self.assertEqual(brain._how_long(600), "10 minutes")
+        self.assertEqual(brain._how_long(7200), "2 hours")
+
+    def test_token_limit_off_by_default(self):
+        with mock.patch.object(config, "DAILY_TOKEN_BUDGET", 0, create=True):
+            self.assertIsNone(brain.check_token_limit())
+
+    def test_token_limit_stops_when_set_to_stop(self):
+        with mock.patch.object(config, "DAILY_TOKEN_BUDGET", 100, create=True), \
+             mock.patch.object(config, "TOKEN_LIMIT_ACTION", "stop", create=True), \
+             mock.patch.object(brain.features, "tokens_today", return_value=150), \
+             mock.patch.object(brain.features, "load_setting", return_value=None), \
+             mock.patch.dict(brain._token_state, {"allowed": None}):
+            with self.assertRaises(brain.BrainError):
+                brain.check_token_limit()
+
+
+# ====================================================================================== AUDIO
+@unittest.skipUnless(audio, "audio.py needs SpeechRecognition and numpy")
+class SpeechCleanupTests(unittest.TestCase):
+    def test_whisper_phantoms_are_dropped(self):
+        self.assertEqual(audio.clean_transcript("Thank you."), "")
+        self.assertEqual(audio.clean_transcript("  Open Spotify "), "open spotify")
+
+    def test_bare_wake_word_needs_confidence(self):
+        self.assertEqual(audio.clean_transcript("Joel.", confident=False), "")
+        self.assertEqual(audio.clean_transcript("Joel.", confident=True), "joel.")
+
+    def test_confidence_thresholds(self):
+        self.assertTrue(audio.is_real_speech(0.1, -0.3))
+        self.assertFalse(audio.is_real_speech(0.7, -0.3))
+        self.assertFalse(audio.is_real_speech(0.1, -1.5))
+        self.assertTrue(audio.very_confident(0.1, -0.3))
+        self.assertFalse(audio.very_confident(0.3, -0.3))
+
+    def test_echoed_hint_is_thrown_away(self):
+        hint = "Joel, Gemini, Spotify, Obsidian, Harald."
+        self.assertEqual(audio.drop_echoed_hint("Gemini Spotify Obsidian Harald", hint, confident=False), "")
+        self.assertEqual(audio.drop_echoed_hint("open spotify please now", hint, confident=False),
+                         "open spotify please now")
+        self.assertEqual(audio.drop_echoed_hint("Gemini Spotify Obsidian Harald", hint, confident=True),
+                         "Gemini Spotify Obsidian Harald")
+
+    def test_rms(self):
+        import array
+        self.assertEqual(audio.rms(b""), 0.0)
+        self.assertAlmostEqual(audio.rms(array.array("h", [1000, -1000] * 50).tobytes()), 1000.0)
+
+
+# ======================================================================= SWITCHING BRAINS
+class FakeBrain:
+    pool = [{"provider": "groq"}, {"provider": "gemini"}]
+
+    def provider_status(self):
+        return "status"
+
+    def unpin_provider(self):
+        return "unpinned"
+
+    def switch_provider(self, name):
+        return f"switched to {name}"
+
+
+@unittest.skipUnless(joel, "joel.py needs SpeechRecognition and numpy")
+class BrainCommandTests(unittest.TestCase):
+    def test_switching(self):
+        fake = FakeBrain()
+        self.assertEqual(joel.brain_command(fake, "Joel, switch to Groq please"), "switched to groq")
+        self.assertEqual(joel.brain_command(fake, "use Claude"), "switched to anthropic")
+        self.assertEqual(joel.brain_command(fake, "which AI are you using?"), "status")
+        self.assertEqual(joel.brain_command(fake, "go back to normal"), "unpinned")
+
+    def test_grok_means_groq_unless_you_have_xai(self):
+        self.assertEqual(joel.provider_from_words("grok", {"groq"}), "groq")
+        self.assertEqual(joel.provider_from_words("grok", {"xai"}), "xai")
+
+    def test_other_commands_are_left_alone(self):
+        self.assertIsNone(joel.brain_command(FakeBrain(), "use the calculator"))
+        self.assertIsNone(joel.brain_command(object(), "switch to groq"))
+
+    def test_unfinished_commands(self):
+        self.assertTrue(joel.looks_unfinished("open the"))
+        self.assertTrue(joel.looks_unfinished("remind me to,"))
+        self.assertFalse(joel.looks_unfinished("open spotify"))
+        self.assertFalse(joel.looks_unfinished("stop"))
+
+
+# ===================================================================================== ERRLOG
+class ErrlogTests(unittest.TestCase):
+    def setUp(self):
+        errlog.reset()
+
+    def test_same_error_is_written_at_most_three_times(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            for _ in range(10):
+                try:
+                    raise ValueError("boom")
+                except ValueError as error:
+                    errlog.note("tests.loop", error)
+        lines = out.getvalue().strip().splitlines()
+        self.assertEqual(len(lines), errlog.MAX_REPEATS)
+        self.assertIn("tests.loop", lines[0])
+        self.assertIn("ValueError: boom", lines[0])
+        self.assertIn("further repeats hidden", lines[-1])
+
+    def test_never_raises(self):
+        with mock.patch("builtins.print", side_effect=OSError("disk full")):
+            errlog.note("tests.broken", RuntimeError("x"))
+
+
+if __name__ == "__main__":
+    unittest.main()

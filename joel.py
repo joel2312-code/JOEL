@@ -1046,10 +1046,9 @@ class Joel:
         restart_joel()
 
     def phone_link(self):
-        """Start the phone companion (once) and return its address for the HUD's QR code."""
-        if not self.companion_url:
-            import companion
-            self.companion_url = companion.start(self)
+        """Start the phone companion (if it's off) and return its address for the HUD's QR code."""
+        import companion
+        self.companion_url = companion.start(self)
         return self.companion_url
 
     def hud_mode(self, mode):

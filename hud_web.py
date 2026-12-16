@@ -283,7 +283,9 @@ class HUD:
             return
         if action == "phone" and getattr(self, "on_phone", None):
             url = self.on_phone()
-            self._broadcast([["phone", {"url": url, "svg": qr_svg(url) if url else None}]])
+            import companion
+            self._broadcast([["phone", {"url": url, "svg": qr_svg(url) if url else None,
+                                        "note": companion.note() if url else ""}]])
             return
         if action == "note" and text:
             with NOTES_FILE.open("a", encoding="utf-8") as notes:

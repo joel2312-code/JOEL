@@ -6,6 +6,13 @@ Off until you click "Show QR" in the HUD. Every request needs the secret key in 
 code to pair), only devices on your own network are answered, and after 5 wrong keys a device is locked
 out for 15 minutes (30 wrong keys from anywhere close the companion until JOEL restarts). Anything risky a
 phone asks for still needs your approval on the computer.
+
+The page is plain HTTP, so on a shared network (school, cafe, hotel) someone could read the key. To keep that
+risk small:
+- the companion switches itself off after COMPANION_IDLE_MINUTES with no phone using it (config.py, 0 = never);
+- the key changes every COMPANION_KEY_DAYS days (re-scan the QR code), and
+- the key changes as soon as you show the QR code on a different network than the one you paired on, so a key
+  seen on someone else's Wi-Fi never works at home - and the HUD warns you that you're not on your usual network.
 """
 
 import json
@@ -39,13 +46,99 @@ def local_ip():
         return "127.0.0.1"
 
 
-def start(joel):
-    PORT = getattr(config, "COMPANION_PORT", 8765)
+_running = {"server": None, "url": None, "last_used": 0.0, "note": ""}
+_running_lock = threading.Lock()
+
+
+def this_network(ip=None):
+    """The local network this computer is on, e.g. '192.168.1.0/24' (None when offline)."""
+    ip = ip or local_ip()
+    if ip.startswith("127."):
+        return None
+    try:
+        return str(ipaddress.ip_network(f"{ip}/24", strict=False))
+    except ValueError:
+        return None
+
+
+def pairing_code(network, now=None):
+    """The secret key for the phone, and a note for the HUD. A new key is made when there is none yet, when
+    the old one is older than COMPANION_KEY_DAYS, or when this is a different network from the paired one."""
+    now = now or time.time()
     code = features.load_setting("companion_code")
+    made = float(features.load_setting("companion_code_made", 0) or 0)
+    paired_on = features.load_setting("companion_network")
+    max_days = float(getattr(config, "COMPANION_KEY_DAYS", 30) or 0)
+    note = ""
+    if code and paired_on and network and paired_on != network:
+        code = None
+        note = ("You're on a different network from the one your phone was paired on, so I've made a new key - "
+                "scan the QR code again. On a shared network (school, cafe, hotel) others on the Wi-Fi could "
+                "see what the phone sends, so only use the companion there if you need to.")
+    elif code and max_days and made and now - made > max_days * 86400:
+        code = None
+        note = "The phone key was more than {:g} days old, so I've made a new one - scan the QR code again.".format(
+            max_days)
     if not code:
         code = secrets.token_urlsafe(9)
         features.save_setting("companion_code", code)
+        features.save_setting("companion_code_made", now)
+    elif not made:
+        features.save_setting("companion_code_made", now)  # keys from older versions start their clock now
+    if network:
+        features.save_setting("companion_network", network)
+    return code, note
 
+
+def note():
+    """A message for the HUD's phone window ('' when there's nothing to say)."""
+    return _running["note"]
+
+
+def running():
+    return _running["server"] is not None
+
+
+def stop(reason=""):
+    with _running_lock:
+        server, _running["server"], _running["url"] = _running["server"], None, None
+    if server:
+        server.shutdown()
+        server.server_close()
+        print(f"[companion] Phone access is off{' - ' + reason if reason else ''}.")
+
+
+def _watch_idle(server):
+    """Switch the companion off when no phone has used it for COMPANION_IDLE_MINUTES."""
+    while _running["server"] is server:
+        minutes = float(getattr(config, "COMPANION_IDLE_MINUTES", 60) or 0)
+        if minutes and time.time() - _running["last_used"] > minutes * 60:
+            stop(f"no phone used it for {minutes:g} minutes (click Show QR in the HUD to turn it back on)")
+            return
+        time.sleep(30)
+
+
+def start(joel):
+    """Start the phone companion (or keep the running one) and return its address for the QR code."""
+    with _running_lock:
+        if _running["server"] is not None:
+            _running["last_used"] = time.time()
+            return _running["url"]
+        ip = local_ip()
+        code, _running["note"] = pairing_code(this_network(ip))
+        server = _serve(joel, code)
+        _running.update(server=server, last_used=time.time(),
+                        url=f"http://{ip}:{server.server_address[1]}/?code={code}")
+    threading.Thread(target=_watch_idle, args=(server,), daemon=True).start()
+    print(f"[companion] Phone access is on at http://{ip}:{server.server_address[1]} "
+          "(scan the QR code in the HUD to pair).")
+    if _running["note"]:
+        print(f"[companion] {_running['note']}")
+    return _running["url"]
+
+
+def _serve(joel, code):
+    PORT = getattr(config, "COMPANION_PORT", 8765)
     failures, locked, total = {}, {}, [0]
 
     class Handler(BaseHTTPRequestHandler):
@@ -83,6 +176,7 @@ def start(joel):
                     print("[companion] Too many wrong keys - phone access is closed until JOEL restarts.")
                 return self._deny(403, "Wrong or missing key. Scan the QR code in JOEL's HUD.")
             failures.pop(ip, None)
+            _running["last_used"] = time.time()
             return True
 
         def _send(self, body, kind="application/json"):
@@ -199,8 +293,10 @@ def start(joel):
         except Exception as error:
             print(f"[companion] {name}: {error}")
 
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    class Server(ThreadingHTTPServer):
+        allow_reuse_address = True  # so it can start again straight after switching off
+        daemon_threads = True
+
+    server = Server(("0.0.0.0", PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://{local_ip()}:{PORT}/?code={code}"
-    print(f"[companion] Phone access is on at http://{local_ip()}:{PORT} (scan the QR code in the HUD to pair).")
-    return url
+    return server

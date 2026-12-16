@@ -168,7 +168,7 @@ PROVIDER_WORDS = {
     "mistral": "mistral|mistrial",
     "deepseek": "deepseek|deep seek",
     "openrouter": "openrouter|open router",
-    "xai": "xai|x ai|grok ai|elon",
+    "xai": "xai|x ai|grok|grok ai|elon",
     "together": "together|together ai",
     "cerebras": "cerebras|cerebrus",
     "ollama": "ollama|llama|offline|offline mode|local",

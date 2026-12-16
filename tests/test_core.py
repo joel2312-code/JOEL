@@ -1,6 +1,6 @@
 """
 Unit tests for JOEL's own logic: the brain helpers (brain.py), the speech clean-up (audio.py), the
-"switch to Groq" commands (joel.py) and the error log (errlog.py).
+"switch to Groq" commands (joel.py), the phone companion's keys (companion.py) and the error log (errlog.py).
 
 They need no microphone, no API keys and no internet. brain.py needs only the standard library; audio.py and
 joel.py also need SpeechRecognition and numpy (CI installs those), and their tests are skipped if those are missing.
@@ -323,6 +323,64 @@ class ErrlogTests(unittest.TestCase):
     def test_never_raises(self):
         with mock.patch("builtins.print", side_effect=OSError("disk full")):
             errlog.note("tests.broken", RuntimeError("x"))
+
+
+# ================================================================================== COMPANION
+class CompanionTests(unittest.TestCase):
+    def setUp(self):
+        import companion
+        self.companion = companion
+        self.settings = {}
+        patches = [mock.patch.object(companion.features, "load_setting",
+                                     side_effect=lambda name, default=None: self.settings.get(name, default)),
+                   mock.patch.object(companion.features, "save_setting",
+                                     side_effect=lambda name, value: self.settings.__setitem__(name, value)),
+                   mock.patch.object(config, "COMPANION_PORT", 0, create=True),
+                   mock.patch.object(config, "COMPANION_KEY_DAYS", 30, create=True)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(lambda: self.companion.stop())
+
+    def test_same_network_keeps_the_key(self):
+        code, note = self.companion.pairing_code("192.168.1.0/24", now=1000)
+        again, note2 = self.companion.pairing_code("192.168.1.0/24", now=2000)
+        self.assertEqual((code, note, note2), (again, "", ""))
+
+    def test_new_network_makes_a_new_key_and_warns(self):
+        code, _ = self.companion.pairing_code("192.168.1.0/24", now=1000)
+        other, note = self.companion.pairing_code("10.20.0.0/24", now=2000)
+        self.assertNotEqual(code, other)
+        self.assertIn("different network", note)
+        self.assertEqual(self.settings["companion_network"], "10.20.0.0/24")
+
+    def test_old_key_expires(self):
+        code, _ = self.companion.pairing_code("192.168.1.0/24", now=1000)
+        newer, note = self.companion.pairing_code("192.168.1.0/24", now=1000 + 31 * 86400)
+        self.assertNotEqual(code, newer)
+        self.assertIn("30 days", note)
+
+    def test_this_network(self):
+        self.assertEqual(self.companion.this_network("192.168.1.37"), "192.168.1.0/24")
+        self.assertIsNone(self.companion.this_network("127.0.0.1"))
+
+    def test_start_answers_only_with_the_key_then_switches_off_when_idle(self):
+        import json
+        import urllib.request
+        with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"), redirect_stdout(io.StringIO()):
+            url = self.companion.start(object())
+            self.assertEqual(self.companion.start(object()), url, "a second Show QR reuses the running server")
+            base, code = url.split("/?code=")
+            with self.assertRaises(urllib.error.HTTPError) as denied:
+                urllib.request.urlopen(f"{base}/manifest.json?code=wrong", timeout=5)
+            self.assertEqual(denied.exception.code, 403)
+            with urllib.request.urlopen(f"{base}/manifest.json?code={code}", timeout=5) as response:
+                self.assertEqual(json.loads(response.read())["name"], "JOEL")
+            server = self.companion._running["server"]
+            self.companion._running["last_used"] = 0
+            with mock.patch.object(config, "COMPANION_IDLE_MINUTES", 1, create=True):
+                self.companion._watch_idle(server)
+        self.assertFalse(self.companion.running())
 
 
 if __name__ == "__main__":

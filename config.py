@@ -169,6 +169,12 @@ DESK_CLOCK_MINUTES = 3
 # describe it. He never watches or records, and the photo isn't saved. Turn on in Menu > Settings.
 CAMERA_ENABLED = False
 
+# Phone companion (Menu > Show QR). It switches itself off after this many minutes with no phone using it
+# (0 = never), and makes a new key every COMPANION_KEY_DAYS days (0 = keep the same key). The key also changes
+# when you show the QR code on a different network than the one your phone was paired on.
+COMPANION_IDLE_MINUTES = 60
+COMPANION_KEY_DAYS = 30
+
 # Temperature in the HUD and weather answers: "C" (Celsius) or "F" (Fahrenheit).
 TEMPERATURE_UNIT = "C"
 

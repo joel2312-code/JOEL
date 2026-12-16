@@ -610,6 +610,8 @@ body.desk #desk { display: flex; animation: deskin 1.2s ease; }
     <div class="qr" id="qr">Starting…</div>
     <p>Scan with your phone's camera. Your phone needs to be on the same Wi-Fi.</p>
     <code id="phone-url"></code>
+    <p id="phone-note" style="color:#ffb347;max-width:340px"></p>
+    <p style="opacity:.6;font-size:12px">Phone access switches itself off when no phone has used it for a while.</p>
     <button type="button" class="btn ghost" id="phone-close">CLOSE</button>
   </div>
 </div>
@@ -1573,6 +1575,7 @@ $("phone-btn").onclick = e => {
 function showPhone(p) {
   $("phone-modal").classList.add("open");
   $("phone-url").textContent = p.url || "Couldn't start the phone link.";
+  $("phone-note").textContent = p.note || "";
   if (p.svg) $("qr").innerHTML = p.svg;
   else $("qr").textContent = "Type the address below into your phone's browser.";
 }

@@ -1470,7 +1470,12 @@ TOOL_GROUPS = {
     r"tidy|clean ?up|organi[sz]e|sort": ["tidy_downloads", "undo_tidy"],
     r"shut ?down|restart|reboot|sign out|log ?off|turn off the (computer|laptop|pc)": ["power_action"],
     r"wi-?fi|bluetooth|internet off|airplane": ["set_radio"],
-    r"disturb|notification|silence|dnd": ["do_not_disturb"],
+    r"disturb|notification|silence|dnd": ["do_not_disturb", "focus_mode"],
+    r"focus|concentrat|quiet|distract|interrupt|deep work|leave me|shh|hush|study": ["focus_mode", "start_focus"],
+    r"habit|streak|check.?in|\blog\b|\bi(?:'ve| have)? (?:\w+ed|did|drank|went|ran|read|swam|ate|slept|wrote|took|"
+    r"had|rode|done)\b|did my": ["habit_check_in", "habit_status", "habit_undo", "habit_remove"],
+    r"camera|webcam|holding|in my hand|showing you|show you|look at this|what is this|what's this|whats this|"
+    r"can you see|identify|what kind of|photo of": ["look_through_camera"],
     r"add|put|schedule|book|calendar|event": ["add_calendar_event", "calendar_events"],
     r"whatsapp|text |message|number|contact": ["send_whatsapp", "save_contact", "list_contacts"],
     r"news|headline|happening": ["news_headlines"],
@@ -2872,6 +2877,8 @@ class Joel:
                 threading.Thread(target=refresh_weather, daemon=True).start()
             if "DAILY_TOKEN_BUDGET" in changed:
                 self.emit("info", self.brain_info())
+            if {"DESK_CLOCK_MINUTES", "CAMERA_ENABLED"} & set(changed):
+                self.emit("info", self.display_info())
         elif action == "diagnostics":
             import diagnostics
             threading.Thread(target=lambda: self.emit("diagnostics", {
@@ -2915,6 +2922,150 @@ class Joel:
                 desktop.open_path(str(target))
         elif action == "setup_save":
             threading.Thread(target=self._setup_save, args=(dict(text or {}),), daemon=True).start()
+        elif action == "setup_test":
+            threading.Thread(target=self._setup_test, args=(dict(text or {}),), daemon=True).start()
+        elif action == "focus":
+            import lifestyle
+            if text:
+                minutes = None
+                try:
+                    minutes = float(text) if not isinstance(text, bool) else None
+                except (TypeError, ValueError):
+                    pass
+                self.emit("sys", lifestyle.focus_on(minutes))
+            else:
+                said, held = lifestyle.focus_off()
+                if held:
+                    threading.Thread(target=self.speak, args=(said + " " + lifestyle.held_summary(held),),
+                                     daemon=True).start()
+                else:
+                    self.emit("sys", said)
+            self.emit("info", {"focus": lifestyle.focus_status()})
+        elif action in ("habit_check", "habit_undo", "habit_remove", "habit_add"):
+            import lifestyle
+            name = str(text or "").strip()
+            if not name:
+                return
+            if action in ("habit_check", "habit_add"):
+                before = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
+                result = lifestyle.habit_check_in(name)
+                after = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
+                milestone = any(v in lifestyle.MILESTONES and v != before.get(k) for k, v in after.items())
+                if milestone:
+                    threading.Thread(target=self.speak, args=(result,), daemon=True).start()
+                else:
+                    self.emit("sys", result)
+            else:
+                self.emit("sys", (lifestyle.habit_undo if action == "habit_undo" else lifestyle.habit_remove)(name))
+            self.emit("habits", lifestyle.habits_overview())
+        elif action == "memview":
+            self.emit("memview", self.memory_view())
+        elif action == "hist_del":
+            try:
+                features.delete_conversation(int(text))
+            except (TypeError, ValueError):
+                pass
+            self.emit("memview", self.memory_view())
+        elif action == "hist_clear":
+            self.emit("sys", features.clear_history())
+            self.emit("memview", self.memory_view())
+        elif action == "mem_wipe":
+            import memory
+            for _ in range(len(memory.facts())):
+                memory.delete(0)
+            self.emit("sys", "Done - I've forgotten every fact I'd saved about you.")
+            self.emit("memory", {"facts": memory.facts(), "suggestions": memory.suggestions()})
+            self.emit("memview", self.memory_view())
+
+    def display_info(self):
+        """HUD options that live in Settings: desk clock and camera."""
+        return {"desk_clock": float(getattr(config, "DESK_CLOCK_MINUTES", 3) or 0),
+                "camera": bool(getattr(config, "CAMERA_ENABLED", False))}
+
+    def memory_view(self):
+        """Everything JOEL keeps about you, for the Memory viewer."""
+        import memory
+        import lifestyle
+        history = []
+        for i, item in enumerate(features.conversation_items()):
+            history.append({"i": i, "time": item.get("time", ""), "user": item.get("user", ""),
+                            "joel": item.get("joel", "")})
+        settings = prefs.current(config)
+        shown = []
+        for field in settings["fields"]:
+            value = settings["values"].get(field["key"])
+            if field["type"] == "bool":
+                value = "On" if value else "Off"
+            elif field["type"] == "hours":
+                value = f"{value[0]:02d}:00 - {value[1]:02d}:00" if value else "Off"
+            shown.append({"label": field["label"], "value": "" if value is None else str(value)})
+        try:
+            routines = sorted(json.loads((BASE / "data" / "routines.json").read_text(encoding="utf-8")).keys())
+        except (OSError, ValueError, AttributeError):
+            routines = []
+        return {"facts": memory.facts(), "suggestions": memory.suggestions(), "history": history,
+                "settings": shown, "routines": routines, "habits": lifestyle.habits_overview(),
+                "theme": features.load_setting("theme", config.THEME),
+                "history_days": getattr(config, "HISTORY_DAYS", 30)}
+
+    def _setup_test(self, answers):
+        """First-run guide: check the key and run one real command with it, before anything is saved."""
+        import set_api_key
+        provider = str(answers.get("provider", "groq"))
+        key = str(answers.get("key", "")).strip()
+        command = str(answers.get("command") or "Introduce yourself in one sentence.").strip()[:300]
+        if provider not in PROVIDERS:
+            self.emit("setup_test", {"ok": False, "error": "Choose a provider first."})
+            return
+        label, base_url, key_name, default, _page = PROVIDERS[provider]
+        if provider == "custom":
+            base_url = str(getattr(config, "CUSTOM_BASE_URL", "")).strip()
+        started = time.time()
+        models = []
+        if key_name:
+            models = set_api_key.test_key(provider, base_url, key)
+            if models is None:
+                self.emit("setup_test", {"ok": False, "error": f"{label} didn't accept that key - check it was "
+                                         "copied completely (no spaces at the ends)."})
+                return
+        elif provider in LOCAL_PROVIDERS and not local_running(provider):
+            self.emit("setup_test", {"ok": False, "error": f"{label} isn't running on this computer. Start it "
+                                     "(and download a model), then test again."})
+            return
+        model = provider_info(provider)[3] if provider in ("ollama", "lmstudio") else default
+        if provider == "groq" or model in ("", "auto"):
+            names = [m if isinstance(m, str) else str(m.get("id", "")) for m in (models or [])]
+            preferred = [m for m in GROQ_CHAT_PREFERENCE if m in names] if provider == "groq" else []
+            chat = [m for m in names if is_chat_model(m)]
+            model = (preferred or chat or names or [model])[0]
+        payload = {"model": model, "max_tokens": 120, "temperature": 0.6, "messages": [
+            {"role": "system", "content": f"{config.PERSONALITY} You are being tested for the first time by your "
+             "new user. Reply in one or two short spoken sentences."},
+            {"role": "user", "content": command}]}
+        headers = {"Authorization": f"Bearer {key or 'none'}", "Content-Type": "application/json",
+                   "User-Agent": "JOEL-assistant/1.0"}
+        if provider == "anthropic":
+            headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+        try:
+            request = urllib.request.Request(base_url + "/chat/completions", data=json.dumps(payload).encode(),
+                                             headers=headers)
+            with urllib.request.urlopen(request, timeout=40) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            reply = (data["choices"][0]["message"].get("content") or "").strip()
+            reply = re.sub(r"<think>.*?</think>", "", reply, flags=re.S).strip()
+            if not reply:
+                raise ValueError("the reply was empty")
+        except urllib.error.HTTPError as error:
+            body = error.read().decode("utf-8", errors="ignore")[:160]
+            self.emit("setup_test", {"ok": False, "error": f"The key works, but the test question failed "
+                                     f"(error {error.code}: {body}). You can still finish - JOEL will pick "
+                                     "another model."})
+            return
+        except Exception as error:
+            self.emit("setup_test", {"ok": False, "error": f"The test question failed: {error}"})
+            return
+        self.emit("setup_test", {"ok": True, "reply": reply, "model": str(model),
+                                 "seconds": round(time.time() - started, 1)})
 
     def _test_brains(self, which):
         brain = self.brain
@@ -3066,8 +3217,7 @@ class Joel:
             self.speak("I can't access a microphone. Please plug one in or allow microphone access, then restart me.")
             return
         except Exception as error:  # never sit on "Initialising" forever - say what went wrong
-            import traceback
-            traceback.print_exc()
+            traceback.print_exc()  # (no local "import traceback" here: it broke the crash handler further down)
             self.emit("state", "error")
             self.emit("sys", f"Start-up failed: {type(error).__name__}: {error} (details in joel.log)")
             try:
@@ -3101,6 +3251,7 @@ class Joel:
                                  "run_routine": self.run_routine, "change_theme": self.change_theme,
                                  "hud_mode": self.hud_mode, "start_translation": self.start_translation})
         self.emit("theme", features.load_setting("theme", config.THEME))
+        self.emit("info", self.display_info())
         threading.Thread(target=extras.build_index, daemon=True).start()
         import memory
         memory.warm_up()
@@ -3351,25 +3502,52 @@ class Joel:
             else "Morning! Systems are up and the coffee's on you.",
         ])
 
+    def _proactive_say(self, message):
+        """Battery, calendar, internet... alerts. In focus mode only the urgent ones speak now."""
+        import lifestyle
+        if lifestyle.in_focus() and not lifestyle.is_urgent_alert(message):
+            lifestyle.hold(message)
+            return
+        self.speak(message)
+
     def _background(self):
         """Reminders, timers and the HUD's weather and reminder panels."""
         last_weather = 0
-        monitor = features.Monitor(self.speak)
+        import lifestyle
+        monitor = features.Monitor(self._proactive_say)
+        last_focus, last_habits = None, None
         while self.running:
             try:
                 monitor.check()
                 for item in features.due_reminders():
+                    if lifestyle.in_focus() and not lifestyle.is_urgent_reminder(item):
+                        lifestyle.hold(f"Reminder: {item['text']}.")  # read out when focus ends
+                        continue
                     features.play_sound("alert")
                     if item["kind"] == "focus":
+                        _said, held = lifestyle.focus_off()  # the session is over: end focus mode with it
                         self.speak(random.choice(["Nice work! Focus session's done. Take a five minute break.",
                                                   "Time's up on that focus session. Go stretch your legs!",
-                                                  "Focus session complete. You've earned a break."]))
+                                                  "Focus session complete. You've earned a break."])
+                                   + (" " + lifestyle.held_summary(held) if held else ""))
                     elif item["kind"] == "timer":
                         self.speak(f"Hey, your {item['text']} timer's done!")
                     else:
                         self.speak(f"Quick reminder: {item['text']}.")
+                if lifestyle.take_expired():  # focus mode ran out by itself
+                    _said, held = lifestyle.focus_off()
+                    self.speak("Focus time's up. " + (lifestyle.held_summary(held) if held
+                                                      else "Nothing came up while you were focusing."))
+                focus = lifestyle.focus_status()
+                if focus != last_focus:
+                    last_focus = focus
+                    self.emit("info", {"focus": focus})
+                habits = lifestyle.habits_overview()
+                if habits != last_habits:
+                    last_habits = habits
+                    self.emit("habits", habits)
                 self.emit("reminders", features.upcoming()[:4])
-                if time.time() - getattr(self, "last_news", 0) > 1500 and config.NEWS_TICKER:
+                if time.time() - getattr(self, "last_news", 0) > 1500 and config.NEWS_TICKER and not focus["on"]:
                     self.last_news = time.time()
                     threading.Thread(target=lambda: self.emit("news", extras.headlines(12)), daemon=True).start()
                 if time.time() - last_weather > 1800:
@@ -3497,6 +3675,7 @@ def main():
     hud.on_action = joel.hud_action        # Settings, Diagnostics, Memory, model tests, toggles...
     hud.on_new_chat = joel.new_conversation
     hud.on_phone = joel.phone_link        # "Show QR" for the phone companion
+    features.camera_capture = getattr(hud, "take_photo", None)  # one photo on request (if switched on)
     threading.Thread(target=watch_supervisor, args=(lambda: hud.close(),), daemon=True).start()
     threading.Thread(target=joel.run, daemon=True).start()
     try:

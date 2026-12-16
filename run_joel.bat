@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 if not exist "venv\Scripts\pythonw.exe" (
-    echo JOEL isn't installed yet. Run install_windows.bat first.
+    echo JOEL isn't installed yet. Double-click "Install JOEL.bat" first.
     pause
     exit /b 1
 )

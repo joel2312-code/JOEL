@@ -18,8 +18,10 @@ version or commit you tested. You'll get a reply as soon as the maintainer can m
 The companion page is **off until you click "Show QR" in the HUD**. While it is on, it listens on all network
 interfaces but only answers devices on a private network (home Wi-Fi). Every request needs the secret key from
 the QR code; five wrong keys lock a device out for 15 minutes, and 30 wrong keys switch the companion off until
-JOEL restarts. Anything risky a phone asks for still needs your approval on the computer. Use it only on
-networks you trust.
+JOEL restarts. Anything risky a phone asks for still needs your approval on the computer. The page is plain
+HTTP, so to limit what someone on the same Wi-Fi could do with a key they see: the companion switches itself
+off after an hour with no phone using it, the key changes every 30 days, and showing the QR code on a different
+network from the one you paired on makes a new key (with a warning in the HUD). Use it only on networks you trust.
 
 ## Approvals and safety rules
 Risky actions (sending email or texts, deleting, power actions, risky buttons, new memories) show a native

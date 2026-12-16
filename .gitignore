@@ -30,3 +30,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Built setup wizard (build_installer.bat)
+dist/

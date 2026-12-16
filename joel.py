@@ -1475,7 +1475,8 @@ TOOL_GROUPS = {
     r"habit|streak|check.?in|\blog\b|\bi(?:'ve| have)? (?:\w+ed|did|drank|went|ran|read|swam|ate|slept|wrote|took|"
     r"had|rode|done)\b|did my": ["habit_check_in", "habit_status", "habit_undo", "habit_remove"],
     r"camera|webcam|holding|in my hand|showing you|show you|look at this|what is this|what's this|whats this|"
-    r"can you see|identify|what kind of|photo of": ["look_through_camera"],
+    r"can you see|identify|what kind of|photo of|take a (photo|picture)|selfie": ["look_through_camera",
+                                                                              "set_camera_access"],
     r"add|put|schedule|book|calendar|event": ["add_calendar_event", "calendar_events"],
     r"whatsapp|text |message|number|contact": ["send_whatsapp", "save_contact", "list_contacts"],
     r"news|headline|happening": ["news_headlines"],
@@ -2977,6 +2978,15 @@ class Joel:
             self.emit("memory", {"facts": memory.facts(), "suggestions": memory.suggestions()})
             self.emit("memview", self.memory_view())
 
+    def set_camera_access(self, enabled):
+        """Voice switch for the camera setting ('turn on the camera'). Saved like the Settings panel switch."""
+        enabled = str(enabled).lower() in ("true", "1", "on", "yes")
+        prefs.update(config, {"CAMERA_ENABLED": enabled})
+        self.emit("info", self.display_info())
+        return ("Camera switched on. I'll only take a single photo when you ask, like 'what am I holding?' - "
+                "the first time, the HUD window may ask you to allow the camera." if enabled
+                else "Camera switched off.")
+
     def display_info(self):
         """HUD options that live in Settings: desk clock and camera."""
         return {"desk_clock": float(getattr(config, "DESK_CLOCK_MINUTES", 3) or 0),
@@ -3249,7 +3259,8 @@ class Joel:
         skills.FUNCTIONS.update({"learn_voice": self.learn_voice, "forget_voice": self.forget_voice,
                                  "list_voices": self.list_voices, "who_is_speaking": self.who_is_speaking,
                                  "run_routine": self.run_routine, "change_theme": self.change_theme,
-                                 "hud_mode": self.hud_mode, "start_translation": self.start_translation})
+                                 "hud_mode": self.hud_mode, "start_translation": self.start_translation,
+                                 "set_camera_access": self.set_camera_access})
         self.emit("theme", features.load_setting("theme", config.THEME))
         self.emit("info", self.display_info())
         threading.Thread(target=extras.build_index, daemon=True).start()

@@ -132,21 +132,9 @@ class MacTests(unittest.TestCase):
                     if line.strip().startswith("cd ") and "dirname" in line or line.strip().startswith("cd /d"):
                         self.assertIn("..", line, line)
 
-    def test_installer_script_has_no_stray_preprocessor_lines(self):
-        """Inno Setup reads any line starting with # as a preprocessor command, so #13#10 must not start a line."""
-        known = ("#define", "#ifndef", "#ifdef", "#if", "#else", "#elif", "#endif", "#include", "#expr", "#sub",
-                 "#endsub", "#for", "#emit", "#error", "#pragma", "#undef", "#insert", "#append", "#file")
-        for path in ROOT.glob("installer/*.iss"):
-            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                stripped = line.lstrip()
-                if stripped.startswith("#"):
-                    with self.subTest(file=path.name, line=number):
-                        self.assertTrue(stripped.startswith(known), f"line {number}: {line.strip()[:60]}")
-
-    def test_installers_ship_the_speech_detector_model(self):
-        """data/ is skipped when installing (it holds your settings), but data/models is part of JOEL."""
+    def test_installer_ships_the_speech_detector_model(self):
+        """Install JOEL.bat skips data/ (it holds your settings), but data/models is part of JOEL."""
         self.assertTrue((ROOT / "data" / "models" / "silero_vad_v6.onnx").exists())
-        self.assertIn('Source: "data\\models\\*"', (ROOT / "installer" / "JOEL.iss").read_text(encoding="utf-8"))
         self.assertIn('data\\models', (ROOT / "Install JOEL.bat").read_text(encoding="utf-8"))
 
 

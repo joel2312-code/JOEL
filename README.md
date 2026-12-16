@@ -49,12 +49,7 @@ The full list of things to say is in the **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Quick start
 
-**Windows, the easiest way:** download **`JOEL-Setup.exe`** from the
-[latest release](https://github.com/joel2312-code/JOEL/releases/latest) and double-click it. A normal setup wizard
-walks you through it (folder, Desktop shortcut, start at login, wake word), installs Python if needed, and offers
-to start JOEL at the end. Uninstall it from Windows Settings › Apps like any other program.
-
-**Windows, without the wizard:** download [`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat)
+**Windows, the easiest way:** download [`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat)
 and double-click it. That's all: it downloads JOEL into `%LOCALAPPDATA%\JOEL`, installs Python 3.12 if you don't have
 it (no admin rights needed), sets everything up and starts JOEL, whose setup guide asks for your API key. JOEL then
 puts shortcuts on your Desktop and in the Start menu. Run it again any time to update JOEL; your settings are kept.
@@ -181,7 +176,6 @@ flowchart LR
 | `companion.py` | Phone companion page — off until you click **Show QR** in the HUD; home network only (see [SECURITY.md](SECURITY.md)) |
 | `config.py` | All user settings |
 | `audio.py`, `brain.py`, `errlog.py` | Microphone and voice; AI providers, key rotation and brain classes; the log of ignored errors |
-| `installer/` | The Windows setup wizard (`JOEL.iss`); build it with `build_installer.bat` or by pushing a `v*` tag |
 | `tests/` | Offline repository-health tests |
 | `*.bat`, `*.sh`, `*.command` | Installers, launchers, and maintenance tools (Windows, macOS, Linux) |
 

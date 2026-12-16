@@ -58,7 +58,7 @@ python -m pip install --upgrade pip >/dev/null
 python -m pip install -r requirements.txt || { echo " Installing failed - see the error above."; exit 1; }
 
 echo " [4/5] Making the scripts double-clickable..."
-chmod +x ./*.sh ./*.command 2>/dev/null
+chmod +x ./*.sh ./*.command ./scripts/*.sh ./scripts/*.command 2>/dev/null
 if [[ $IS_MAC == 1 ]]; then
   # Files from a downloaded zip are "quarantined" and macOS refuses to open them by double-click.
   xattr -dr com.apple.quarantine . 2>/dev/null
@@ -73,7 +73,7 @@ if [[ $IS_MAC == 1 ]]; then
   echo
   read -r -p " Add a JOEL app to your Applications folder (so you can start him from Launchpad/Spotlight)? [Y/n] " answer
   if [[ ! "$answer" =~ ^[Nn] ]]; then
-    bash ./make_mac_app.sh
+    bash ./scripts/make_mac_app.sh
   fi
 fi
 

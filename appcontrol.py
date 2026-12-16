@@ -140,7 +140,7 @@ def _uia():
         import uiautomation
         return uiautomation
     except ImportError:
-        raise RuntimeError("Controlling other apps needs the 'uiautomation' package - run update_joel.bat.")
+        raise RuntimeError("Controlling other apps needs the 'uiautomation' package - run scripts\\update_joel.bat.")
 
 
 WIN_TYPES = {"ButtonControl": "button", "CheckBoxControl": "checkbox", "RadioButtonControl": "option",

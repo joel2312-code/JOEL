@@ -1,6 +1,6 @@
 """
 JOEL account skills: Gmail (read, search, send), Outlook Calendar (read-only, via its private
-ICS link) and Spotify (search). Set the accounts up with connect_accounts.bat (Windows) or connect_accounts.command (Mac).
+ICS link) and Spotify (search). Set the accounts up with scripts/connect_accounts.bat (Windows) or scripts/connect_accounts.command (Mac).
 
 Gmail uses an "app password" (Google Account > Security > 2-Step Verification > App passwords),
 not your normal password. Nothing is ever sent without JOEL reading it back and you confirming.

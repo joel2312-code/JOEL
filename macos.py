@@ -35,9 +35,10 @@ SCREEN_HELP = ("macOS needs permission first: open System Settings, Privacy and 
 
 
 def script_name(name):
-    """What a helper script is called on this computer: 'set_api_key' -> set_api_key.bat / .command / .sh"""
+    """Where a helper script is on this computer: 'set_api_key' -> scripts\\set_api_key.bat / scripts/....command.
+    (Linux has no helper scripts: use the .command file with bash, or the Python file behind it.)"""
     system = platform.system()
-    return f"{name}.bat" if system == "Windows" else f"{name}.command" if system == "Darwin" else f"{name}.sh"
+    return f"scripts\\{name}.bat" if system == "Windows" else f"scripts/{name}.command"
 
 
 def fix_certificates():

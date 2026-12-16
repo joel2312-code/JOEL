@@ -8,7 +8,7 @@ JOEL's supervisor: starts JOEL, keeps him running, and puts an icon in the Windo
   * The icon menu: Restart, Open log, Open JOEL's folder, Start at login, Quit.
 
 run_joel.bat / run_joel.command / the JOEL app all start JOEL through this file.
-(run_joel_debug.bat still starts joel.py directly, with its log on screen.)
+(scripts/run_joel_debug.bat still starts joel.py directly, with its log on screen.)
 """
 
 import os

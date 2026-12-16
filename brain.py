@@ -41,7 +41,7 @@ NOT_CHAT_EXTRA = ("embed", "dall-e", "image", "audio", "realtime", "moderation",
 
 # ===================================================================== AI PROVIDERS
 # Every provider below speaks the same "OpenAI-style" chat API, so one brain class drives them all.
-# Pick one with BRAIN in config.py (or run set_api_key.bat). Anthropic/Claude has its own class further down.
+# Pick one with BRAIN in config.py (or run scripts/set_api_key.bat). Anthropic/Claude has its own class further down.
 #   name: (label, API address, key name in .env, default model, where to get a key)
 PROVIDERS = {
     "groq":       ("Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "auto",

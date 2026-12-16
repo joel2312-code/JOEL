@@ -61,10 +61,13 @@ cd JOEL
 for your API key. Then start JOEL with `run_joel.bat`. A JOEL icon appears in the system tray (Restart, Open log,
 Start at login, Quit); if he ever crashes he restarts by himself. No key yet? The HUD opens a 7-step setup guide.
 
-For web tasks in his own browser, double-click `install_browser.bat` (or `install_browser.command` on a Mac) once.
+For web tasks in his own browser, double-click `scripts/install_browser.bat` (or `scripts/install_browser.command` on a Mac) once.
+
+The installer and `run_joel` stay in the main folder. Every other helper — change your API key, connect
+accounts, update, debug, clean up, start at login — is in the **`scripts`** folder.
 
 **macOS** — double-click `install_mac.command` (if macOS says it can't be opened, run `bash install_mac_linux.sh`
-in Terminal instead; downloaded from GitHub, the `.command` files may need `chmod +x *.command *.sh` once). It finds or installs Python 3.10+, sets everything up, asks for your API key and can add a
+in Terminal instead; downloaded from GitHub, the `.command` files may need `chmod +x *.command *.sh scripts/*` once). It finds or installs Python 3.10+, sets everything up, asks for your API key and can add a
 **JOEL app** to your Applications folder. Then start JOEL from Launchpad/Spotlight, or double-click `run_joel.command`.
 
 The first time, click **Allow** when macOS asks, and switch JOEL (or Terminal) on in
@@ -75,9 +78,9 @@ window; without them it opens in Safari.
 | Mac helper | What it does |
 |---|---|
 | `run_joel.command` | Start JOEL with a Terminal window showing what he's doing |
-| `make_mac_app.sh` | (Re)build `~/Applications/JOEL.app` — start him with no Terminal; log in `joel.log` |
-| `set_api_key.command` · `connect_accounts.command` · `update_joel.command` | Same as the Windows `.bat` files |
-| `add_to_startup_mac.command` / `remove_from_startup_mac.command` | Start JOEL when you log in (or stop that) |
+| `scripts/make_mac_app.sh` | (Re)build `~/Applications/JOEL.app` — start him with no Terminal; log in `joel.log` |
+| `scripts/set_api_key.command` · `scripts/connect_accounts.command` · `scripts/update_joel.command` | Same as the Windows `.bat` files |
+| `scripts/add_to_startup_mac.command` / `scripts/remove_from_startup_mac.command` | Start JOEL when you log in (or stop that) |
 
 **Linux**
 
@@ -90,7 +93,7 @@ bash run_joel.sh
 
 ## Choose your AI
 
-Set `BRAIN` in [`config.py`](config.py) (or run `set_api_key.bat` / `python set_api_key.py`). Each provider's key lives
+Set `BRAIN` in [`config.py`](config.py) (or run `scripts/set_api_key.bat` / `python set_api_key.py`). Each provider's key lives
 in `.env` under its own name, so you can store several and switch by changing one line.
 
 | `BRAIN` | Provider | Notes |
@@ -110,8 +113,8 @@ With `ROTATE_KEYS = True`, JOEL rests a key that hits a rate limit or quota and 
 returning to your main brain once its limit resets.
 
 ## Configuration
-- **API keys** — `set_api_key.bat` (or `python set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
-- **Gmail / Outlook Calendar** — `connect_accounts.bat` (optional).
+- **API keys** — `scripts/set_api_key.bat` (or `python set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
+- **Gmail / Outlook Calendar** — `scripts/connect_accounts.bat` (optional).
 - **Everything else** — edit [`config.py`](config.py): your name, city, voice, wake words, theme, quiet hours and more.
   Every setting is explained in the file.
 
@@ -196,7 +199,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Troubleshooting
 
-Run `run_joel_debug.bat` to start JOEL with a log window, and check `joel.log`.
+Run `scripts/run_joel_debug.bat` to start JOEL with a log window, and check `joel.log`.
 More fixes are in the [User Guide](docs/USER_GUIDE.md#troubleshooting). Still stuck? [Open an issue](../../issues/new/choose)
 with the error message.
 

@@ -39,7 +39,7 @@ echo  Skipped - offline Whisper is no longer used (Groq and Google handle speech
 echo.
 echo  [4/4] API key
 findstr /r /c:"_API_KEY=." .env >nul 2>nul && goto keydone
-call "%~dp0set_api_key.bat" nopause
+call "%~dp0scripts\set_api_key.bat" nopause
 :keydone
 
 echo.

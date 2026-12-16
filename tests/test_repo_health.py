@@ -114,11 +114,23 @@ class MacTests(unittest.TestCase):
         self.assertEqual(macos.quote('say "hi" \\ bye'), '"say \\"hi\\" \\\\ bye"')
 
     def test_mac_scripts_are_unix_shell_scripts(self):
-        for path in list(ROOT.glob("*.command")) + list(ROOT.glob("*.sh")):
+        for path in [*ROOT.glob("*.command"), *ROOT.glob("*.sh"), *ROOT.glob("scripts/*.command"),
+                     *ROOT.glob("scripts/*.sh")]:
             with self.subTest(file=path.name):
                 data = path.read_bytes()
                 self.assertTrue(data.startswith(b"#!"), "needs a #! line")
                 self.assertNotIn(b"\r\n", data, "Windows line endings break bash")
+
+    def test_helper_scripts_run_from_the_joel_folder(self):
+        """Scripts in scripts/ must step up to the JOEL folder, where venv/ and the .py files are."""
+        for path in [*ROOT.glob("scripts/*.bat"), *ROOT.glob("scripts/*.command"), *ROOT.glob("scripts/*.sh")]:
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(file=path.name):
+                self.assertNotIn('cd /d "%~dp0"\n', text.replace("\r\n", "\n"))
+                self.assertNotIn('cd "$(dirname "$0")" ||', text)
+                for line in text.splitlines():
+                    if line.strip().startswith("cd ") and "dirname" in line or line.strip().startswith("cd /d"):
+                        self.assertIn("..", line, line)
 
 
 class SafetyTests(unittest.TestCase):

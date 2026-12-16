@@ -2,7 +2,7 @@
 JOEL's own browser for web tasks: a separate, visible Chromium window he can read and click in
 (so he never touches your normal browser or its passwords). Uses Playwright - optional:
 
-    Windows: install_browser.bat      Mac: install_browser.command
+    Windows: scripts/install_browser.bat      Mac: scripts/install_browser.command
     (or: pip install playwright  then  python -m playwright install chromium)
 
 Safety: he asks before clicking anything like Buy / Send / Delete / Submit and before pressing Enter in a
@@ -54,7 +54,7 @@ def _looks_crashed(error):
 
 def _run(function, *args, timeout=60):
     if not available():
-        script = "install_browser.bat" if __import__("platform").system() == "Windows" else "install_browser.command"
+        script = __import__("macos").script_name("install_browser")
         return f"My browser isn't installed yet - double-click {script} in the JOEL folder (about 150 MB)."
     if _state["thread"] is None or not _state["thread"].is_alive():
         _state["thread"] = threading.Thread(target=_worker, daemon=True)

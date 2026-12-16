@@ -6,7 +6,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Helper scripts moved to `scripts/`.** The installers and `run_joel` stay in the main folder; set_api_key,
+  connect_accounts, update_joel, run_joel_debug, install_browser, clean-up and start-at-login scripts are now in
+  `scripts/`. JOEL's messages point to the new places.
+- **`joel.py` split up:** the microphone and voice are in `audio.py`, the AI providers, keys and brain classes in
+  `brain.py`. joel.py went from 3,700 to about 1,600 lines. Nothing changes in how JOEL behaves.
+- **Phone companion is safer on shared Wi-Fi:** it switches itself off after an hour with no phone using it
+  (`COMPANION_IDLE_MINUTES`), its key is replaced every 30 days (`COMPANION_KEY_DAYS`), and showing the QR code on
+  a different network makes a new key and warns you.
+- Errors JOEL used to ignore silently are now written to joel.log (each one at most 3 times).
+
+### Added
+- Unit tests for JOEL's own logic (`tests/test_core.py`): key rotation, model choice, reply clean-up, sentence
+  splitting, Whisper clean-up, brain-switching commands, the phone companion's keys and the error log.
+
 ### Fixed
+- "Use grok" always picked Groq, even when you only had an xAI key (found by the new tests).
 - The HUD forgot its neural-panel options and panel sizes after every restart (it used a random local port);
   it now uses a fixed port and also keeps them in data/settings.json.
 - A crash during start-up could hide the real error behind "cannot access local variable 'traceback'".

@@ -18,12 +18,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Errors JOEL used to ignore silently are now written to joel.log (each one at most 3 times).
 
 ### Added
-- **Windows setup wizard** (`JOEL-Setup.exe`, built from `installer/JOEL.iss` with Inno Setup): Welcome, licence,
-  folder, options (Desktop shortcut, start at login, JOEL's web browser), wake word and name, then installs
-  per-user with no admin rights. Installs Python 3.12 if needed, shows live progress, stops a running JOEL before
-  updating, offers "Start JOEL now", and appears in Settings › Apps with an uninstaller that asks whether to keep
-  your settings and memories. Build locally with `build_installer.bat`; pushing a `v*` tag builds it on GitHub and
-  attaches it to the release.
 - **One-double-click Windows install:** `Install JOEL.bat`. On its own it downloads JOEL into
   `%LOCALAPPDATA%\JOEL`; inside the JOEL folder it installs in place. Installs Python 3.12 per-user if missing
   (winget, else python.org), sets up the venv, starts JOEL (setup guide asks for the key, shortcuts are created).

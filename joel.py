@@ -2455,6 +2455,7 @@ class Joel:
         self.inbox = queue.Queue()  # commands typed in the HUD
         from collections import deque
         self.recent = deque(maxlen=60)  # (who, text) for the phone companion page
+        self.last_info = {}             # latest HUD info (weather, city...) for the phone companion
         self.companion_url = None
         self.translation = None
         self.wake_event = threading.Event()  # set by the offline "Hey Joel" detector
@@ -2478,6 +2479,8 @@ class Joel:
             self.state = value
         if kind in ("you", "joel"):
             self.recent.append((kind, str(value)))
+        if kind == "info" and isinstance(value, dict):
+            self.last_info.update(value)
         if self.ui is not None:
             self.ui.put((kind, value))
 

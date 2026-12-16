@@ -230,8 +230,8 @@ def web_answer(question):
     if not os.environ.get("GROQ_API_KEY", "").strip():
         return "Live web search needs a Groq key."
     try:
-        import __main__  # joel.py is the running program
-        available = __main__.groq_models() if hasattr(__main__, "groq_models") else []
+        import brain  # imported here: brain.py imports this module
+        available = brain.groq_models()
     except Exception:
         available = []
     models = [m for m in ("groq/compound", "groq/compound-mini") if not available or m in available]
@@ -1110,8 +1110,8 @@ def _vision_candidates():
             found.append(("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", key, model))
     if os.environ.get("GROQ_API_KEY", "").strip():
         try:
-            import __main__
-            available = __main__.groq_models() if hasattr(__main__, "groq_models") else []
+            import brain  # imported here: brain.py imports this module
+            available = brain.groq_models()
         except Exception:
             available = []
         models = [m for m in VISION_PREFERENCE if m in available] + \

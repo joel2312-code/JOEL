@@ -328,7 +328,9 @@ TOOLS = [
           "Use for 'remind me at 5pm to...', 'remind me tomorrow at 9 to...', 'remind me in 20 minutes to...'.",
           {"text": {"type": "string", "description": "What to remind them about."},
            "when": {"type": "string", "description": "e.g. '17:30', '5pm', 'tomorrow 9am', 'in 20 minutes', "
-                    "or 'YYYY-MM-DD HH:MM'."}}, ["text", "when"]),
+                    "or 'YYYY-MM-DD HH:MM'."},
+           "urgent": {"type": "boolean", "description": "True only if the user says it's urgent or important - "
+                      "urgent reminders still get through focus mode."}}, ["text", "when"]),
     _tool("list_reminders", "List upcoming reminders and running timers."),
     _tool("cancel_reminder", "Cancel a reminder or timer by name, or 'all'.",
           {"which": {"type": "string"}}, ["which"]),
@@ -367,6 +369,27 @@ TOOLS = [
     _tool("start_focus", "Start a focus / study / pomodoro session; JOEL says when it's break time.",
           {"minutes": {"type": "number", "description": "Default 25."},
            "task": {"type": "string", "description": "Optional: what they're working on."}}),
+    _tool("focus_mode", "Focus mode: JOEL goes quiet, the HUD dims, and only timers and urgent things interrupt; "
+          "everything else is saved and read out when focus ends. Use for 'focus mode', 'don't disturb me', "
+          "'I need to concentrate', 'quiet mode for an hour', 'end focus mode'. (For a timed study/pomodoro "
+          "session with a break reminder, use start_focus instead - it switches focus mode on too.)",
+          {"action": {"type": "string", "enum": ["on", "off", "status"]},
+           "minutes": {"type": "number", "description": "Optional: how long. Leave out for 'until I say so'."}},
+          ["action"]),
+    _tool("habit_check_in", "Log a habit as done, to build a daily streak: 'I drank water today', 'I went for a "
+          "run', 'did my reading', 'log meditation'. Creates the habit the first time.",
+          {"habit": {"type": "string", "description": "Short, consistent habit name, e.g. 'drink water', 'run', "
+                     "'read', 'meditate'."},
+           "day": {"type": "string", "enum": ["today", "yesterday"], "description": "Default today."}}, ["habit"]),
+    _tool("habit_status", "Say the user's habit streaks ('how are my streaks?', 'how many days of running?').",
+          {"habit": {"type": "string", "description": "Optional: one habit. Empty for all."}}),
+    _tool("habit_undo", "Remove a habit check-in logged by mistake.",
+          {"habit": {"type": "string"}, "day": {"type": "string", "enum": ["today", "yesterday"]}}, ["habit"]),
+    _tool("habit_remove", "Stop tracking a habit altogether.", {"habit": {"type": "string"}}, ["habit"]),
+    _tool("look_through_camera", "Take ONE photo with the webcam and look at it. Only when the user explicitly "
+          "asks you to use the camera or look at something they're showing you: 'what am I holding?', 'look at "
+          "this', 'what is this plant?', 'can you see this?'. Never use it on your own initiative.",
+          {"question": {"type": "string", "description": "What they want to know about the photo."}}),
     _tool("stopwatch", "Start, check or stop a stopwatch.",
           {"action": {"type": "string", "enum": ["start", "check", "stop"]}}, ["action"]),
     _tool("set_brightness", "Set the laptop screen brightness to a level, or change it up/down.",
@@ -611,7 +634,16 @@ FUNCTIONS = {
     "open_latest_file": desktop.open_latest_file, "list_windows": desktop.list_windows,
     "switch_to_window": desktop.switch_to_window, "window_action": desktop.window_action,
     "browser_tab": desktop.browser_tab,
+    "look_through_camera": features.look_through_camera,
 }
+
+import lifestyle  # noqa: E402  (focus mode and habit streaks)
+
+FUNCTIONS.update({
+    "focus_mode": lifestyle.focus_mode, "habit_check_in": lifestyle.habit_check_in,
+    "habit_status": lifestyle.habit_status, "habit_undo": lifestyle.habit_undo,
+    "habit_remove": lifestyle.habit_remove,
+})
 
 import abilities  # noqa: E402
 import appcontrol  # noqa: E402

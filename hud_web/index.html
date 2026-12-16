@@ -614,7 +614,7 @@ body.desk #desk { display: flex; animation: deskin 1.2s ease; }
   </div>
 </div>
 
-<div id="desk" title="Move the mouse or press a key to return">
+<div id="desk" title="Click or press a key to return">
   <div class="orb"></div>
   <div class="inner" id="desk-inner">
     <div class="dt" id="desk-time">--:--</div>
@@ -623,7 +623,7 @@ body.desk #desk { display: flex; animation: deskin 1.2s ease; }
     <div class="dr" id="desk-next"></div>
     <div class="dh" id="desk-habits"></div>
   </div>
-  <div class="dfoot">SAY “HEY JOEL” OR MOVE THE MOUSE</div>
+  <div class="dfoot">SAY “HEY JOEL”, CLICK OR PRESS ANY KEY</div>
 </div>
 <div id="cam">
   <div class="frame"><video id="cam-video" muted playsinline></video><img id="cam-img" alt=""><div class="flash" id="cam-flash"></div></div>
@@ -2033,7 +2033,10 @@ $("habit-input").addEventListener("keydown", e => {
 // ------------------------------------------------------------------ desk clock (when idle)
 let lastActivity = Date.now();
 function wake() { lastActivity = Date.now(); if (document.body.classList.contains("desk")) document.body.classList.remove("desk"); }
-for (const ev of ["mousemove", "mousedown", "keydown", "wheel", "touchstart"]) addEventListener(ev, wake, { passive: true });
+// Moving the mouse only counts as activity before the desk clock is up; once it's showing, only a click,
+// a key, scrolling or "Hey Joel" brings the HUD back, so a nudged mouse doesn't interrupt it.
+addEventListener("mousemove", () => { if (!document.body.classList.contains("desk")) lastActivity = Date.now(); }, { passive: true });
+for (const ev of ["mousedown", "keydown", "wheel", "touchstart"]) addEventListener(ev, wake, { passive: true });
 function deskMinutes() { const m = S.info.desk_clock; return m == null ? 3 : +m || 0; }
 function enterDesk() { closePops(); document.body.classList.add("desk"); renderDesk(); }
 function checkDesk() {

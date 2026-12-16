@@ -399,8 +399,8 @@ begin
   end;
   if not SetupOK then
     SuppressibleMsgBox(Problem + #13#10#13#10 +
-      'JOEL''s files are installed, but he isn''t ready yet. Run JOEL-Setup again to finish - it picks up where it stopped.' +
-      #13#10#13#10 + 'Details: ' + ExpandConstant('{app}\install.log'), mbError, MB_OK, IDOK);
+      'JOEL''s files are installed, but he isn''t ready yet. Run JOEL-Setup again to finish - it picks up where it stopped.' + #13#10#13#10 +
+      'Details: ' + ExpandConstant('{app}\install.log'), mbError, MB_OK, IDOK);
 end;
 
 function SetupSucceeded: Boolean;

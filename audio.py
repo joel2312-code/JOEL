@@ -822,7 +822,7 @@ def speech_hint():
     except Exception as _err:
         errlog.note('joel.speech_hint', _err)
     words = [w for w in dict.fromkeys(w.strip() for w in words) if w]
-    return ("Joel, " + ", ".join(words) + ".")[:600] if words else ""
+    return (wake_name() + ", " + ", ".join(words) + ".")[:600] if words else ""
 
 
 def drop_echoed_hint(text, hint, confident):
@@ -871,7 +871,7 @@ def clean_transcript(text, confident=True):
     simple = re.sub(r"[^a-z' ]", "", text).strip()
     if simple in WHISPER_PHANTOMS:
         return ""
-    if simple == re.sub(r"[^a-z' ]", "", WAKE_HINT.lower()).strip() and not confident:
+    if simple == re.sub(r"[^a-z' ]", "", wake_name().lower()).strip() and not confident:
         return ""
     return text
 
@@ -880,6 +880,20 @@ def very_confident(no_speech_prob, avg_logprob):
     return no_speech_prob < 0.2 and avg_logprob > -0.6
 
 
-WAKE_HINT = "Joel."  # a bare "Joel." transcript must be clearly spoken to count
+def wake_name():
+    """The wake word as set in Settings (config.WAKE_WORD), e.g. "Joel" or "Friday"."""
+    return (str(getattr(config, "WAKE_WORD", "") or "Joel")).strip() or "Joel"
+
+
+def wake_words():
+    """Spellings that count as the wake word in a transcript. "Joel" keeps its list of near-misses from config.py."""
+    name = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", wake_name().lower())).strip()
+    if name == "joel":
+        return list(config.WAKE_WORDS)
+    joined = name.replace(" ", "")
+    return list(dict.fromkeys([name, joined]))  # "mister joel" also matches "misterjoel"
+
+
+WAKE_HINT = "Joel."  # (kept for anything that imports it; the live value comes from wake_name())
 WHISPER_PHANTOMS = {"", "you", "thank you", "thanks for watching", "thank you for watching", "bye",
                     "thanks", "okay", "so", "subtitles by the amaraorg community", "please subscribe"}

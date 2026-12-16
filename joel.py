@@ -101,7 +101,7 @@ import features                       # noqa: E402
 import safety                         # noqa: E402
 import skills                         # noqa: E402
 
-from audio import Ears, LevelMeter, Voice, rms  # noqa: E402
+from audio import Ears, LevelMeter, Voice, rms, wake_name, wake_words  # noqa: E402
 from brain import (  # noqa: E402
     CURRENT_SPEAKER, GROQ_CHAT_PREFERENCE, LOCAL_PROVIDERS, PROVIDERS, THEMES_AVAILABLE, BrainError, brain_provider,
     clean_spoken, is_chat_model, is_repeat, key_pool, local_running, make_brain, parse_colour,
@@ -511,13 +511,14 @@ class Joel:
         cleaned = re.sub(r"[^\w\s']", " ", heard.lower())
         cleaned = re.sub(r"\s+", " ", cleaned).strip()
         match = None
-        for word in config.WAKE_WORDS:
+        for word in wake_words():
             match = re.search(rf"\b{re.escape(word)}\b", cleaned)
             if match:
                 break
-        if not match:  # near-misses like "jarvi", "garvis", "joels"
+        target = wake_words()[0]
+        if not match and " " not in target:  # near-misses like "joels", "fridays"
             for found in re.finditer(r"[a-z']+", cleaned):
-                if len(found.group()) >= 4 and difflib.SequenceMatcher(None, found.group(), "joel").ratio() >= 0.8:
+                if len(found.group()) >= 4 and difflib.SequenceMatcher(None, found.group(), target).ratio() >= 0.8:
                     match = found
                     break
         if match:
@@ -789,6 +790,12 @@ class Joel:
                     except Exception as error:
                         print(f"[weather] {error}")
                 threading.Thread(target=refresh_weather, daemon=True).start()
+            if "WAKE_WORD" in changed:  # takes effect straight away - no restart needed
+                self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
+                self.emit("sys", f"Wake word is now \u201cHey {wake_name()}\u201d.")
+                if config.WAKE_ENGINE == "offline":
+                    self.emit("sys", "Note: the offline detector only knows its built-in phrase - set WAKE_ENGINE "
+                                     "to \"transcribe\" in config.py for a custom wake word.")
             if "DAILY_TOKEN_BUDGET" in changed:
                 self.emit("info", self.brain_info())
             if {"DESK_CLOCK_MINUTES", "CAMERA_ENABLED"} & set(changed):
@@ -1283,8 +1290,8 @@ class Joel:
     # ------------------------------------------------------------------- wake word engine
     def _start_wake_engine(self):
         if config.WAKE_ENGINE != "offline" or not hasattr(self.ears.microphone, "listeners"):
-            self.emit("sys", "Wake word: speech recognition (say \"Hey Joel\")")
-            self.emit("info", {"wake": "HEY JOEL"})
+            self.emit("sys", f"Wake word: speech recognition (say \"Hey {wake_name()}\")")
+            self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
             return
         import wakeword
         listener = wakeword.WakeWordListener(threshold=config.WAKE_WORD_THRESHOLD, on_wake=self._woken,

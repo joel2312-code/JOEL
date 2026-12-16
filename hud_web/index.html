@@ -778,6 +778,7 @@ function handle(kind, v, history) {
     case "memview": S.memview = v; if (S.panel === "memory") fillMemView(); break;
     case "setup_test": wizardTest(v); break;
     case "camera": takePhoto(v); break;
+    case "desk": if (deskMinutes() || v) enterDesk(); break;
     case "ui_prefs": applyUiPrefs(v); break;
     case "settings": S.settings = v; if (S.panel === "settings") renderSettings(); break;
     case "diagnostics": S.diag = v; if (S.panel === "diagnostics") renderDiagnostics(); break;

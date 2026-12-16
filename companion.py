@@ -1,5 +1,6 @@
 """
-Phone companion: a tiny web page on your home Wi-Fi so you can send JOEL commands from your phone.
+Phone companion: a web app on your home Wi-Fi so you can use JOEL from your phone - chat, today's weather and
+reminders, focus mode, habit streaks and a remote for media and the laptop. The page itself is companion.html.
 
 Off until you click "Show QR" in the HUD. Every request needs the secret key in the address (scan the QR
 code to pair), only devices on your own network are answered, and after 5 wrong keys a device is locked
@@ -16,42 +17,17 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from pathlib import Path
+
 import config
 import features
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>J.O.E.L.</title>
-<style>
-body{margin:0;background:#03070d;color:#bfeaff;font-family:Consolas,Menlo,monospace;display:flex;flex-direction:column;height:100vh}
-header{padding:14px 16px;border-bottom:1px solid #1fb6ff55;color:#1fb6ff;letter-spacing:4px;font-weight:bold}
-#log{flex:1;overflow-y:auto;padding:12px 16px}
-.you{color:#7fa8c4;margin:10px 0 2px}.joel{color:#bfeaff;margin:2px 0 10px}
-.label{font-size:11px;color:#1fb6ff;letter-spacing:1px}
-form{display:flex;gap:8px;padding:12px;border-top:1px solid #1fb6ff55}
-input{flex:1;background:#06111c;border:1px solid #1fb6ff88;color:#bfeaff;padding:12px;font:inherit;border-radius:6px}
-button{background:#1fb6ff;color:#03070d;border:0;padding:0 18px;font:inherit;font-weight:bold;border-radius:6px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 10px}
-.chips button{background:#06111c;color:#1fb6ff;border:1px solid #1fb6ff55;padding:8px 10px;font-size:13px}
-</style></head><body>
-<header>J.O.E.L. &middot; <span id="state">online</span></header>
-<div id="log"></div>
-<div class="chips">
-<button onclick="send('pause')">&#9208; Pause</button><button onclick="send('next song')">&#9197; Next</button>
-<button onclick="send('turn it up')">&#128266; Up</button><button onclick="send('turn it down')">&#128265; Down</button>
-<button onclick="send('lock my laptop')">&#128274; Lock</button><button onclick="send('good morning')">&#9728; Briefing</button>
-</div>
-<form onsubmit="event.preventDefault();send(document.getElementById('t').value);document.getElementById('t').value=''">
-<input id="t" placeholder="Tell JOEL something..." autocomplete="off"><button>Send</button></form>
-<script>
-const code=new URLSearchParams(location.search).get('code');
-async function send(text){if(!text.trim())return;await fetch('/api/command?code='+code,{method:'POST',body:JSON.stringify({text})});setTimeout(refresh,300)}
-async function refresh(){try{const r=await fetch('/api/log?code='+code);const d=await r.json();
-document.getElementById('state').textContent=d.state||'online';
-const log=document.getElementById('log');const atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-20;
-log.innerHTML=d.lines.map(l=>`<div class="${l[0]}"><div class="label">${l[0]=='you'?'YOU':'JOEL'}</div>${l[1].replace(/</g,'&lt;')}</div>`).join('');
-if(atEnd)log.scrollTop=log.scrollHeight}catch(e){document.getElementById('state').textContent='offline'}}
-refresh();setInterval(refresh,1500);
-</script></body></html>"""
+PAGE_FILE = Path(__file__).resolve().parent / "companion.html"   # the phone page (edit it like any web page)
+ICON_FILE = Path(__file__).resolve().parent / "data" / "joel.png"
+PRESET_COLOURS = {"violet": "#9b8aff", "arc": "#38c6ff", "iron": "#ff5a45", "frost": "#cfe9ff", "matrix": "#2bff88",
+                  "stealth": "#a48bff"}
+# Buttons on the phone that don't go through the AI (all harmless; anything risky still asks on the laptop).
+ACTIONS = {"talk", "stop", "mini", "desk", "focus", "mic", "voice", "camera", "habit_check", "cancel_reminder"}
 
 
 def local_ip():
@@ -83,14 +59,16 @@ def start(joel):
             self.wfile.write(text.encode())
             return False
 
+        def _local(self):
+            try:
+                address = ipaddress.ip_address(self.client_address[0])
+                return address.is_private or address.is_loopback or address.is_link_local
+            except ValueError:
+                return False
+
         def _authorised(self):
             ip = self.client_address[0]
-            try:
-                address = ipaddress.ip_address(ip)
-                local = address.is_private or address.is_loopback or address.is_link_local
-            except ValueError:
-                local = False
-            if not local:
+            if not self._local():
                 return self._deny(403, "Only devices on your own network can use JOEL.")
             if locked.get(ip, 0) > time.time() or total[0] >= 30:
                 return self._deny(429, "Too many wrong keys - try again later.")
@@ -117,16 +95,36 @@ def start(joel):
             self.wfile.write(data)
 
         def do_GET(self):
+            if urlparse(self.path).path == "/icon.png" and self._local():  # home-screen icon (no secrets in it)
+                try:
+                    data = ICON_FILE.read_bytes()
+                except OSError:
+                    return self._deny(404, "No icon.")
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if not self._authorised():
                 return
             path = urlparse(self.path).path
-            if path == "/api/log":
+            if path == "/api/state":
+                self._send(json.dumps(state(), default=str))
+            elif path == "/api/log":  # older pages
                 self._send(json.dumps({"state": joel.state, "lines": list(joel.recent)[-30:]}))
+            elif path == "/manifest.json":
+                self._send(json.dumps({"name": "JOEL", "short_name": "JOEL", "display": "standalone",
+                                       "background_color": "#0b0a17", "theme_color": "#0b0a17",
+                                       "start_url": f"/?code={code}",
+                                       "icons": [{"src": "/icon.png", "sizes": "192x192", "type": "image/png"}]}),
+                           "application/manifest+json")
             else:
-                self._send(PAGE, "text/html")
+                self._send(PAGE_FILE.read_text(encoding="utf-8"), "text/html")
 
         def do_POST(self):
-            if not self._authorised() or urlparse(self.path).path != "/api/command":
+            path = urlparse(self.path).path
+            if not self._authorised() or path not in ("/api/command", "/api/action"):
                 return
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -137,13 +135,69 @@ def start(joel):
                 return
             length = max(0, length)
             try:
-                text = str(json.loads(self.rfile.read(length) or b"{}").get("text", ""))[:500]
+                body = json.loads(self.rfile.read(length) or b"{}")
+                body = body if isinstance(body, dict) else {}
             except ValueError:
-                text = ""
+                body = {}
+            if path == "/api/action":
+                name = str(body.get("name", ""))
+                if name in ACTIONS:
+                    print(f"[companion] Phone button: {name}")
+                    threading.Thread(target=action, args=(name, body.get("value")), daemon=True).start()
+                self._send(json.dumps({"ok": name in ACTIONS}))
+                return
+            text = str(body.get("text", ""))[:500]
             if text.strip():
                 print(f"[companion] Phone: {text[:120]}")
                 joel.type_command(text)
             self._send(json.dumps({"ok": True}))
+
+    stats_box = {"stats": None, "at": 0, "data": {}}
+
+    def state():
+        """Everything the phone page shows, in one small reply."""
+        import lifestyle
+        now = time.time()
+        if now - stats_box["at"] > 4:
+            stats_box["at"] = now
+            try:
+                stats_box["stats"] = stats_box["stats"] or features.SystemStats()
+                s = stats_box["stats"]
+                s.update()
+                stats_box["data"] = {"cpu": s.cpu, "battery": s.battery, "charging": s.charging}
+            except Exception:
+                stats_box["data"] = {}
+        info = dict(getattr(joel, "last_info", {}) or {})
+        theme = str(features.load_setting("theme", getattr(config, "THEME", "violet")))
+        return {"state": joel.state, "lines": list(joel.recent)[-40:],
+                "reminders": features.upcoming()[:8], "habits": lifestyle.habits_overview(),
+                "focus": lifestyle.focus_status(), "stats": stats_box["data"],
+                "info": {"weather": info.get("weather"), "city": info.get("city") or getattr(config, "CITY", ""),
+                         "mic": not getattr(joel, "mic_off", False),
+                         "voice": not getattr(getattr(joel, "voice", None), "muted", False),
+                         "camera": bool(getattr(config, "CAMERA_ENABLED", False))},
+                "accent": PRESET_COLOURS.get(theme, theme)}
+
+    def action(name, value):
+        try:
+            if name == "talk":
+                joel.wake()
+            elif name == "stop":
+                joel.interrupt()
+            elif name == "mini":
+                joel.emit("mini", "toggle")  # the HUD flips between full and mini
+            elif name == "desk":
+                joel.emit("desk", True)
+            elif name == "camera":
+                joel.set_camera_access(bool(value))
+            elif name == "cancel_reminder":
+                features.cancel_reminder(str(value or "")[:200])
+            elif name in ("focus", "mic", "voice"):
+                joel.hud_action(name, {"text": value})
+            elif name == "habit_check":
+                joel.hud_action("habit_check", {"text": str(value or "")[:80]})
+        except Exception as error:
+            print(f"[companion] {name}: {error}")
 
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -1,0 +1,280 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0b0a17"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JOEL"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" id="manifest"><title>JOEL</title>
+<style>
+:root{--bg:#0b0a17;--bg2:#141130;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.08);--text:#ece9ff;--muted:#8f8bb0;--faint:#5a5680;
+--accent:#9b8aff;--a:155,138,255;--danger:#ff5468;--ok:#6ee7a8;
+--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;--mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font:15px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+body{background:radial-gradient(120% 60% at 50% -10%,rgba(var(--a),.18),transparent 60%),var(--bg);display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:var(--text)}
+header{padding:calc(var(--top) + 14px) 18px 12px;display:flex;align-items:center;gap:12px}
+.orb{width:38px;height:38px;border-radius:50%;flex:none;position:relative;
+background:radial-gradient(circle at 50% 50%,#fff 0,rgba(var(--a),1) 22%,rgba(var(--a),.25) 55%,transparent 70%);
+box-shadow:0 0 22px rgba(var(--a),.55);animation:breathe 4s ease-in-out infinite}
+.orb::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid rgba(var(--a),.35)}
+body.thinking .orb{animation:spin 1s linear infinite;background:conic-gradient(from 0deg,rgba(var(--a),1),transparent 70%,rgba(var(--a),1))}
+body.speaking .orb{animation:talk .45s ease-in-out infinite alternate}
+body.awake .orb{animation:breathe 1.2s ease-in-out infinite}
+body.offline .orb{filter:grayscale(1);opacity:.45;animation:none}
+@keyframes breathe{50%{transform:scale(.9);box-shadow:0 0 12px rgba(var(--a),.35)}}
+@keyframes talk{to{transform:scale(1.12);box-shadow:0 0 34px rgba(var(--a),.8)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand h1{font:600 17px var(--sans);letter-spacing:.32em}
+.brand small{display:block;font:500 10px var(--mono);letter-spacing:.18em;color:var(--accent);text-transform:uppercase}
+.hstats{margin-left:auto;text-align:right;font:500 11px var(--mono);color:var(--muted);letter-spacing:.06em;line-height:1.5}
+.banner{display:none;margin:0 16px 8px;padding:8px 12px;border-radius:12px;background:rgba(255,84,104,.12);color:#ff9aa6;font-size:13px;border:1px solid rgba(255,84,104,.25)}
+body.offline .banner{display:block}
+.focusbar{display:none;margin:0 16px 8px;padding:9px 12px;border-radius:12px;background:rgba(var(--a),.1);border:1px solid rgba(var(--a),.3);color:var(--accent);font:600 11px var(--mono);letter-spacing:.14em;align-items:center;gap:8px}
+body.focus .focusbar{display:flex}.focusbar button{margin-left:auto;color:var(--text);font:600 11px var(--sans);letter-spacing:.04em;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.08)}
+main{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;padding:4px 16px 16px;display:none;-webkit-overflow-scrolling:touch}
+.view.on{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+#chat.on{display:flex;flex-direction:column;padding:0}
+#log{flex:1;overflow-y:auto;padding:6px 16px 10px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:84%;padding:10px 14px;border-radius:18px;font-size:15px;line-height:1.42;word-wrap:break-word;white-space:pre-wrap;user-select:text;-webkit-user-select:text;animation:fade .2s ease}
+.msg.you{align-self:flex-end;background:linear-gradient(135deg,rgba(var(--a),.95),rgba(var(--a),.7));color:#0b0820;border-bottom-right-radius:6px}
+.msg.joel{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.typing{align-self:flex-start;display:none;gap:5px;padding:14px 16px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+body.thinking .typing{display:flex}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:dot 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes dot{40%{transform:translateY(-5px);opacity:1}0%,80%,100%{opacity:.35}}
+.empty{color:var(--faint);text-align:center;margin:auto;padding:30px 20px;font-size:14px}
+.empty b{display:block;color:var(--muted);font-size:16px;margin-bottom:4px;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:8px 13px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--muted);white-space:nowrap}
+.chip:active{background:rgba(var(--a),.18);color:var(--text)}
+.composer{display:flex;gap:8px;align-items:center;padding:8px 12px 10px;border-top:1px solid var(--line);background:rgba(11,10,23,.85);backdrop-filter:blur(14px)}
+.composer input{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:0 16px;outline:none;font-size:16px}
+.composer input:focus{border-color:rgba(var(--a),.55)}
+.round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+.round svg{width:20px;height:20px}
+.send{background:var(--accent);color:#0b0820;box-shadow:0 0 18px rgba(var(--a),.4)}
+.mic{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--accent)}
+body.awake .mic{background:rgba(var(--a),.25);animation:breathe 1.2s infinite}
+h2{font:600 11px var(--sans);letter-spacing:.2em;color:var(--muted);margin:18px 2px 8px;display:flex;align-items:center;gap:8px}
+h2 small{margin-left:auto;font:500 11px var(--mono);letter-spacing:.06em;color:var(--faint)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.weather{display:flex;align-items:center;gap:16px;padding:18px}
+.weather .t{font:200 52px/1 var(--sans);letter-spacing:-.03em}.weather .t sup{font-size:18px;color:var(--muted);vertical-align:28px}
+.weather .c{color:var(--muted);text-transform:capitalize}.weather .c b{display:block;color:var(--text);font-weight:600;text-transform:none;font-size:13px;letter-spacing:.12em}
+.row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--line)}.row:first-child{border-top:0}
+.row .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(var(--a),.14);color:var(--accent);flex:none;font-size:15px}
+.row .tx{flex:1;min-width:0}.row .tx b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .tx span{font:500 11px var(--mono);color:var(--muted);letter-spacing:.06em}
+.row .when{font:500 14px var(--mono);color:var(--accent)}
+.x{width:30px;height:30px;border-radius:50%;color:var(--faint);font-size:18px}.x:active{color:var(--danger)}
+.seg{display:flex;gap:8px;margin-top:10px}.seg button{flex:1;padding:11px 6px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.seg button.on,.seg button:active{background:rgba(var(--a),.18);border-color:rgba(var(--a),.45);color:var(--text)}
+.focuscard{display:flex;align-items:center;gap:12px}.focuscard .tx b{font-weight:600}.focuscard .tx span{color:var(--muted);font-size:13px}
+.switch{margin-left:auto;width:50px;height:30px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;flex:none;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch.on{background:var(--accent)}.switch.on::after{transform:translateX(20px)}
+.habits{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.habit{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);position:relative}
+.habit:active{transform:scale(.96)}
+.habit svg{width:66px;height:66px}.habit .trk{stroke:rgba(255,255,255,.08)}
+.habit .fil{stroke:var(--accent);transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 5px rgba(var(--a),.6))}
+.habit.todo .fil{stroke:rgba(var(--a),.45);filter:none}
+.habit text{fill:var(--text);font:600 18px var(--sans)}.habit text.u{fill:var(--muted);font:500 7px var(--mono);letter-spacing:.14em}
+.habit .n{font-size:13px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.habit .done{position:absolute;top:8px;right:8px;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#0b0820;font-size:11px;font-weight:700;display:grid;place-items:center}
+.habit.todo .done{display:none}
+.habit .tap{font:600 9px var(--mono);letter-spacing:.14em;color:var(--accent)}
+.habit:not(.todo) .tap{display:none}
+.add{display:flex;gap:8px;margin-top:12px}.add input{flex:1;width:0;min-width:0;height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);padding:0 14px;outline:none;font-size:16px}
+.add button{flex:none;padding:0 16px;border-radius:14px;background:var(--accent);color:#0b0820;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.key{aspect-ratio:1.15;border-radius:18px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:12px;color:var(--muted);transition:transform .1s,background .15s}
+.key svg{width:24px;height:24px;color:var(--text)}
+.key:active{transform:scale(.94);background:rgba(var(--a),.2)}
+.key.big{grid-column:span 1;background:rgba(var(--a),.14);border-color:rgba(var(--a),.35)}.key.big svg{color:var(--accent)}
+.key.flash{background:rgba(var(--a),.3)}
+.toggles .row .tx b{font-weight:500}
+nav{display:flex;border-top:1px solid var(--line);background:rgba(11,10,23,.92);backdrop-filter:blur(16px);padding:6px 6px calc(var(--bot) + 6px)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;font-size:10.5px;letter-spacing:.06em;color:var(--faint);position:relative}
+nav svg{width:23px;height:23px}
+nav button.on{color:var(--accent)}nav button.on::before{content:"";position:absolute;top:-7px;width:26px;height:3px;border-radius:3px;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+nav .badge{position:absolute;top:2px;left:calc(50% + 8px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent);color:#0b0820;font:700 10px/16px var(--sans);display:none}
+.toast{position:fixed;left:50%;bottom:calc(var(--bot) + 84px);transform:translate(-50%,20px);opacity:0;padding:10px 16px;border-radius:99px;background:#1d1940;border:1px solid rgba(var(--a),.4);font-size:13px;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.hint{color:var(--faint);font-size:12px;text-align:center;margin:14px 0 4px}
+</style></head><body class="offline">
+<header>
+  <div class="orb" id="orb"></div>
+  <div class="brand"><h1>JOEL</h1><small id="state">connecting</small></div>
+  <div class="hstats" id="hstats"></div>
+</header>
+<div class="banner">Can't reach JOEL — is the laptop awake and on the same Wi-Fi?</div>
+<div class="focusbar"><span id="focustext">FOCUS MODE</span><button onclick="act('focus',false)">End</button></div>
+<main>
+  <section class="view on" id="chat">
+    <div id="log"><div class="empty" id="empty"><b>Hi! I'm JOEL.</b>Type below, or tap the mic to make me listen on your laptop.</div>
+      <div class="typing" id="typing"><i></i><i></i><i></i></div></div>
+    <div class="chips" id="chips"></div>
+    <form class="composer" id="form" autocomplete="off">
+      <button type="button" class="round mic" id="mic" title="Make JOEL listen on the laptop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <input id="t" placeholder="Message JOEL…" enterkeyhint="send">
+      <button class="round send" title="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </section>
+  <section class="view" id="today">
+    <h2>WEATHER <small id="city"></small></h2>
+    <div class="card weather"><div class="t" id="temp">--</div><div class="c" id="cond">Fetching…</div></div>
+    <h2>FOCUS MODE</h2>
+    <div class="card"><div class="focuscard"><div class="tx"><b>Keep JOEL quiet</b><br><span id="focussub">Only timers and urgent things get through</span></div>
+      <button class="switch" id="focusw" onclick="act('focus', !focusOn())"></button></div>
+      <div class="seg"><button onclick="act('focus',25)">25 min</button><button onclick="act('focus',50)">50 min</button><button onclick="act('focus',90)">90 min</button></div></div>
+    <h2>REMINDERS &amp; TIMERS <small id="rcount"></small></h2>
+    <div class="card" id="rems"></div>
+    <div class="add"><input id="remin" placeholder="e.g. in 10 minutes check the oven" enterkeyhint="done"><button onclick="addRem()">Remind</button></div>
+  </section>
+  <section class="view" id="habitsv">
+    <h2>HABITS <small id="hcount"></small></h2>
+    <div class="habits" id="habits"></div>
+    <div class="add"><input id="habin" placeholder="Did something today? e.g. drank water" enterkeyhint="done"><button onclick="addHabit()">Log</button></div>
+    <p class="hint">Tap a ring to log it for today. Miss a day and the streak starts again.</p>
+  </section>
+  <section class="view" id="remote">
+    <h2>MEDIA</h2>
+    <div class="grid" id="media"></div>
+    <h2>LAPTOP</h2>
+    <div class="grid" id="pc"></div>
+    <h2>JOEL</h2>
+    <div class="card toggles" id="toggles"></div>
+  </section>
+</main>
+<nav id="nav">
+  <button class="on" data-v="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Chat</button>
+  <button data-v="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Today<span class="badge" id="rbadge"></span></button>
+  <button data-v="habitsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/><path d="M8.5 12.5l2.3 2.3 4.7-5"/></svg>Habits</button>
+  <button data-v="remote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 13h.01M14 13h.01M10 16.5h.01M14 16.5h.01"/></svg>Remote</button>
+</nav>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const code = new URLSearchParams(location.search).get("code") || "";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+$("manifest").href = "/manifest.json?code=" + encodeURIComponent(code);
+let S = { lines: [], reminders: [], habits: [], focus: {}, info: {} }, lastLines = "", fails = 0;
+const I = {
+  play: '<path d="M8 5l11 7-11 7z"/>', pause: '<path d="M8 5v14M16 5v14"/>', next: '<path d="M6 5l9 7-9 7zM18 5v14"/>', prev: '<path d="M18 5l-9 7 9 7zM6 5v14"/>',
+  up: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', down: '<path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6"/>',
+  mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  shot: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>', mini: '<rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1"/>',
+  desk: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5"/>'
+};
+const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => e.classList.remove("on"), 1800); }
+function buzz() { try { navigator.vibrate && navigator.vibrate(12); } catch (e) {} }
+async function post(path, body) {
+  try { const r = await fetch(path + "?code=" + encodeURIComponent(code), { method: "POST", body: JSON.stringify(body) }); return r.ok; }
+  catch (e) { return false; }
+}
+async function send(text) { text = String(text || "").trim(); if (!text) return; buzz();
+  S.lines.push(["you", text]); renderChat(true); document.body.classList.add("thinking");
+  if (!await post("/api/command", { text })) toast("Couldn't reach JOEL"); setTimeout(refresh, 250); }
+async function act(name, value, label) { buzz(); const ok = await post("/api/action", { name, value }); toast(ok ? (label || "Done") : "Couldn't reach JOEL"); setTimeout(refresh, 300); }
+function focusOn() { return !!(S.focus && S.focus.on); }
+
+// chat
+const CHIPS = [["What's the weather?", "what's the weather"], ["My reminders", "what are my reminders"], ["Briefing", "good morning"], ["My streaks", "how are my habit streaks"], ["Latest news", "latest news"]];
+for (const [l, c] of CHIPS) { const b = document.createElement("button"); b.className = "chip"; b.textContent = l; b.onclick = () => send(c); $("chips").appendChild(b); }
+function renderChat(force) {
+  const key = JSON.stringify(S.lines); if (!force && key === lastLines) return; lastLines = key;
+  const log = $("log"), end = log.scrollTop + log.clientHeight >= log.scrollHeight - 40;
+  log.querySelectorAll(".msg").forEach(m => m.remove());
+  $("empty").style.display = S.lines.length ? "none" : "";
+  for (const [who, text] of S.lines) { const d = document.createElement("div"); d.className = "msg " + (who === "you" ? "you" : "joel"); d.textContent = text; log.insertBefore(d, $("typing")); }
+  if (end || force) log.scrollTop = log.scrollHeight;
+}
+$("form").onsubmit = e => { e.preventDefault(); const v = $("t").value; $("t").value = ""; send(v); };
+$("mic").onclick = () => act("talk", true, "JOEL is listening on the laptop");
+
+// today
+function fmtLeft(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; }
+function renderToday() {
+  const w = String(S.info.weather || ""), m = w.match(/(-?\d+)\s*°?\s*([CF])?\s*(.*)/i);
+  if (m) { $("temp").innerHTML = `${esc(m[1])}<sup>°${esc((m[2] || "C").toUpperCase())}</sup>`; $("cond").innerHTML = `<b>NOW</b>${esc((m[3] || "").toLowerCase())}`; }
+  else if (w) $("cond").textContent = w;
+  $("city").textContent = String(S.info.city || "").toUpperCase();
+  const r = S.reminders || [], box = $("rems"); $("rcount").textContent = r.length || "";
+  const badge = $("rbadge"); badge.textContent = r.length; badge.style.display = r.length ? "block" : "none";
+  if (!r.length) box.innerHTML = '<div class="empty" style="padding:14px">Nothing set. Try “remind me at 6 pm to call Mum”.</div>';
+  else box.innerHTML = r.map(x => { const t = x.kind === "timer" || x.kind === "focus";
+    const when = t ? fmtLeft(x.due - Date.now() / 1000) : new Date(x.due * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return `<div class="row"><div class="ic">${t ? "⏱" : "◆"}</div><div class="tx"><b>${esc(x.text)}</b><span>${t ? "TIMER" : (x.urgent ? "URGENT REMINDER" : "REMINDER")}</span></div>
+      <div class="when" data-due="${t ? x.due : ""}">${esc(when)}</div><button class="x" onclick="act('cancel_reminder', ${JSON.stringify(String(x.text)).replace(/"/g, "&quot;")}, 'Cancelled')">×</button></div>`; }).join("");
+  const f = S.focus || {}; $("focusw").classList.toggle("on", !!f.on); document.body.classList.toggle("focus", !!f.on);
+  let ft = "FOCUS MODE"; if (f.on && f.until) ft += ` · ${Math.max(0, Math.ceil((f.until * 1000 - Date.now()) / 60000))} MIN LEFT`; if (f.held) ft += ` · ${f.held} WAITING`;
+  $("focustext").textContent = ft; $("focussub").textContent = f.on ? (f.until ? "On — ends by itself" : "On until you switch it off") : "Only timers and urgent things get through";
+}
+setInterval(() => document.querySelectorAll("[data-due]").forEach(e => { if (e.dataset.due) e.textContent = fmtLeft(+e.dataset.due - Date.now() / 1000); }), 1000);
+function addRem() { const v = $("remin").value.trim(); if (!v) return; $("remin").value = ""; send(/^remind/i.test(v) ? v : "remind me " + v); toast("Sent to JOEL"); }
+$("remin").onkeydown = e => { if (e.key === "Enter") addRem(); };
+
+// habits
+function ring(h) { const r = 26, c = 2 * Math.PI * r, span = Math.max(1, h.next - h.prev);
+  const f = h.streak <= 0 ? 0 : Math.max(.04, Math.min(1, (h.streak - h.prev) / span));
+  return `<svg viewBox="0 0 66 66"><circle class="trk" cx="33" cy="33" r="${r}" fill="none" stroke-width="5"/><circle class="fil" cx="33" cy="33" r="${r}" fill="none" stroke-width="5" stroke-linecap="round" transform="rotate(-90 33 33)" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - f)).toFixed(1)}"/><text x="33" y="35" text-anchor="middle" dominant-baseline="middle">${h.streak}</text><text class="u" x="33" y="48" text-anchor="middle">${h.streak === 1 ? "DAY" : "DAYS"}</text></svg>`; }
+function renderHabits() {
+  const list = S.habits || [], box = $("habits");
+  $("hcount").textContent = list.length ? `${list.filter(h => h.done_today).length}/${list.length} TODAY` : "";
+  if (!list.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">No habits yet.<br>Log one below, or tell JOEL “I drank water today”.</div>'; return; }
+  box.innerHTML = list.map((h, i) => `<button class="habit${h.done_today ? "" : " todo"}" data-i="${i}">${ring(h)}<span class="done">✓</span><span class="n">${esc(h.name)}</span><span class="tap">TAP TO LOG</span></button>`).join("");
+  box.querySelectorAll(".habit").forEach(b => b.onclick = () => { const h = list[+b.dataset.i]; if (h.done_today) { toast(`${h.name}: ${h.streak} day streak · best ${h.best}`); return; } act("habit_check", h.name, `Logged ${h.name}`); });
+}
+function addHabit() { const v = $("habin").value.trim(); if (!v) return; $("habin").value = ""; act("habit_check", v, "Logged"); }
+$("habin").onkeydown = e => { if (e.key === "Enter") addHabit(); };
+
+// remote
+const MEDIA = [["prev", "Previous", "previous track"], ["play", "Play / pause", "pause"], ["next", "Next", "next song"], ["down", "Quieter", "turn it down"], ["mute", "Mute", "mute"], ["up", "Louder", "turn it up"]];
+const PC = [["lock", "Lock", "lock my laptop"], ["shot", "Screenshot", "take a screenshot"], ["sun", "Briefing", "good morning"], ["stop", "Stop talking", "@stop"], ["mini", "Mini HUD", "@mini"], ["desk", "Desk clock", "@desk"]];
+function keys(id, list) { $(id).innerHTML = list.map(([k, l], i) => `<button class="key${k === "play" ? " big" : ""}" data-i="${i}">${ico(k)}${l}</button>`).join("");
+  $(id).querySelectorAll(".key").forEach(b => b.onclick = () => { const [, l, c] = list[+b.dataset.i]; b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 200);
+    if (c[0] === "@") act(c.slice(1), true, l); else { post("/api/command", { text: c }); buzz(); toast(l); } }); }
+keys("media", MEDIA); keys("pc", PC);
+function renderToggles() {
+  const rows = [["mic", "Microphone", "JOEL listens for “Hey Joel”"], ["voice", "Voice", "JOEL speaks his replies"], ["camera", "Camera", "One photo only when you ask"]];
+  $("toggles").innerHTML = rows.map(([k, l, d]) => `<div class="row"><div class="tx"><b>${l}</b><span>${d.toUpperCase()}</span></div><button class="switch${(k === "camera" ? S.info[k] === true : S.info[k] !== false) ? " on" : ""}" data-k="${k}"></button></div>`).join("");
+  $("toggles").querySelectorAll(".switch").forEach(b => b.onclick = () => { const k = b.dataset.k, on = !b.classList.contains("on"); b.classList.toggle("on", on); S.info[k] = on; act(k, on, `${k[0].toUpperCase() + k.slice(1)} ${on ? "on" : "off"}`); });
+}
+
+// tabs
+$("nav").querySelectorAll("button").forEach(b => b.onclick = () => { $("nav").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === b.dataset.v)); try { localStorage.setItem("joel.tab", b.dataset.v); } catch (e) {} });
+try { const t = localStorage.getItem("joel.tab"); if (t) { const b = $("nav").querySelector(`[data-v="${t}"]`); b && b.click(); } } catch (e) {}
+
+// state
+const STATES = { listening: "standing by", awake: "listening", thinking: "thinking", speaking: "speaking", booting: "starting", error: "fault", translating: "translating" };
+function applyAccent(hex) { const m = /^#([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return; const n = parseInt(m[1], 16);
+  let rgb = [n >> 16, n >> 8 & 255, n & 255]; const mx = Math.max(...rgb); if (mx < 120) rgb = rgb.map(v => Math.min(255, v + 120 - mx));
+  document.documentElement.style.setProperty("--a", rgb.join(",")); document.documentElement.style.setProperty("--accent", `rgb(${rgb.join(",")})`); }
+async function refresh() {
+  try {
+    const r = await fetch("/api/state?code=" + encodeURIComponent(code), { cache: "no-store" }); if (!r.ok) throw 0;
+    const d = await r.json(); fails = 0; document.body.classList.remove("offline");
+    const st = d.state || "listening"; for (const k of Object.keys(STATES)) document.body.classList.toggle(k, k === st);
+    $("state").textContent = focusOn() && st === "listening" ? "focus mode" : (STATES[st] || st);
+    const hab = JSON.stringify(d.habits), info = JSON.stringify(d.info);
+    S.lines = d.lines || []; S.reminders = d.reminders || []; S.focus = d.focus || {};
+    const habChanged = hab !== JSON.stringify(S.habits), infoChanged = info !== JSON.stringify(S.info);
+    S.habits = d.habits || []; S.info = d.info || {};
+    applyAccent(d.accent); renderChat(); renderToday(); if (habChanged) renderHabits(); if (infoChanged) renderToggles();
+    const s = d.stats || {}; $("hstats").innerHTML = (s.battery != null ? `${Math.round(s.battery)}%${s.charging ? " ⚡" : ""}` : "MAINS") + (s.cpu != null ? `<br>CPU ${Math.round(s.cpu)}%` : "");
+  } catch (e) { if (++fails > 1) { document.body.classList.add("offline"); $("state").textContent = "offline"; } }
+}
+renderChat(true); renderHabits(); renderToggles(); refresh(); setInterval(refresh, 1500);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script></body></html>

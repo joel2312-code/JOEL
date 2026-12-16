@@ -1,6 +1,6 @@
 """
 Choose which AI powers JOEL and save its API key.
-Run it with set_api_key.bat (Windows), set_api_key.command (Mac) or:  python set_api_key.py
+Run it with scripts/set_api_key.bat (Windows), scripts/set_api_key.command (Mac) or:  python set_api_key.py
 """
 
 import ast

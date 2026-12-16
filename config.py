@@ -20,8 +20,8 @@ USER_TITLE = "sir"   # or your name, e.g. "Alex" - he'll use it casually
 # Your city, used for the weather and to give JOEL local context.
 CITY = "London"   # change to your city
 
-# Which AI powers JOEL's brain. Easiest way to change it: double-click set_api_key.bat (Windows)
-# or set_api_key.command (Mac).
+# Which AI powers JOEL's brain. Easiest way to change it: double-click scripts/set_api_key.bat (Windows)
+# or scripts/set_api_key.command (Mac).
 #   "groq"       = free             (key: https://console.groq.com/keys)
 #   "openai"     = ChatGPT models   (key: https://platform.openai.com/api-keys)
 #   "anthropic"  = Claude           (key: https://console.anthropic.com)
@@ -39,7 +39,7 @@ BRAIN = "gemini"
 # (OpenRouter style), "llama-3.3-70b-versatile" (Groq), "claude-sonnet-5-5" (Anthropic).
 BRAIN_MODEL = "auto"
 
-# Multiple API keys: save as many keys as you like (any providers) with set_api_key.bat -> "add another key".
+# Multiple API keys: save as many keys as you like (any providers) with scripts/set_api_key.bat -> "add another key".
 # When a key hits its limit (rate limit, daily quota, out of credit, rejected), JOEL rests that key and
 # carries on with the next one, then goes back to your main BRAIN once its limit resets.
 # In .env extra keys look like GEMINI_API_KEY_2=..., GEMINI_API_KEY_3=..., GROQ_API_KEY_2=...

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds ~/Applications/JOEL.app: start JOEL from Launchpad, Spotlight or the Dock with no Terminal window.
-# His log goes to joel.log in this folder. Re-run this if you move the JOEL folder.
-cd "$(dirname "$0")" || exit 1
+# His log goes to joel.log in the JOEL folder. Re-run this if you move the JOEL folder.
+cd "$(dirname "$0")/.." || exit 1
 if [[ "$(uname)" != "Darwin" ]]; then echo "This is for macOS only."; exit 1; fi
 if [ ! -x venv/bin/python ]; then echo "Install JOEL first (install_mac.command)."; exit 1; fi
 HERE="$(pwd)"

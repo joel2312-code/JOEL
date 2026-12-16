@@ -4,7 +4,7 @@
 - **Start:** double-click the **JOEL** icon on your Desktop or in the Start menu (or `run_joel.bat`).
   On a Mac: open **JOEL** from Launchpad/Spotlight (or double-click `run_joel.command`).
 - **Stop:** close the HUD window, or say *"Joel, shut down"*.
-- **Troubleshooting:** `run_joel_debug.bat` starts him with a log window. The log is also saved in `joel.log`.
+- **Troubleshooting:** `scripts/run_joel_debug.bat` starts him with a log window. The log is also saved in `joel.log`.
 
 ## Three ways to talk to him
 1. **Say "Hey Joel"** followed by what you want: *"Hey Joel, what's the weather?"*
@@ -45,7 +45,7 @@ JOEL's icon (Windows: bottom-right tray, Mac: top menu bar) can restart him, ope
 **Start at login** on or off, and quit. If JOEL crashes he restarts by himself.
 
 ## Connect your accounts (once)
-Double-click **connect_accounts.bat** and follow the steps:
+Double-click **scripts/connect_accounts.bat** and follow the steps:
 - **Gmail** — needs a Google *app password* (https://myaccount.google.com/apppasswords, 2-Step Verification on)
 - **Outlook Calendar** — paste your calendar's private ICS link (Outlook › Settings › Calendar › Shared calendars › Publish)
 
@@ -132,15 +132,15 @@ Double-click **connect_accounts.bat** and follow the steps:
 Restart JOEL after changing settings.
 
 ## Several API keys (automatic switching)
-Run `set_api_key.bat`, pick a provider and choose **A = add another key**. Add as many keys as you like, from any providers.
+Run `scripts/set_api_key.bat`, pick a provider and choose **A = add another key**. Add as many keys as you like, from any providers.
 When a key hits its limit (rate limit, daily quota, out of credit, or rejected), JOEL rests it and carries straight on with
 the next one, then goes back to your main brain once its limit resets. Settings are in `config.py`
 (`ROTATE_KEYS`, `BRAIN_ROTATION`, `BACKUP_MODELS`); rested keys are remembered in `data/key_status.json` (no keys stored there).
 
 ## Other files
-- `set_api_key.bat` — choose which AI powers JOEL (Groq, OpenAI, Claude, Gemini, OpenRouter, Mistral, DeepSeek, xAI, Together, Cerebras, Ollama or any OpenAI-compatible server), paste its key and pick a model (this is also where you change the Groq key used for speech recognition, web search and screen vision)
-- `update_joel.bat` — installs any new parts after an upgrade
-- `add_to_startup_windows.bat` — start JOEL when you log in
+- `scripts/set_api_key.bat` — choose which AI powers JOEL (Groq, OpenAI, Claude, Gemini, OpenRouter, Mistral, DeepSeek, xAI, Together, Cerebras, Ollama or any OpenAI-compatible server), paste its key and pick a model (this is also where you change the Groq key used for speech recognition, web search and screen vision)
+- `scripts/update_joel.bat` — installs any new parts after an upgrade
+- `scripts/add_to_startup_windows.bat` — start JOEL when you log in
 - `data\` — his memory, reminders, learned voices, sounds and icon
 
 ## Troubleshooting
@@ -151,7 +151,7 @@ the next one, then goes back to your main brain once its limit resets. Settings 
 | Mac: the .command files won't open | Run `bash install_mac_linux.sh` in Terminal once — it makes them double-clickable |
 | He reacts to background talk | Set `FOLLOW_UP_SECONDS = 0` |
 | He stops talking by himself | Raise `BARGE_IN_SENSITIVITY` to 3.5, or use headphones |
-| "... key rejected" | Run `set_api_key.bat` with a new key |
+| "... key rejected" | Run `scripts/set_api_key.bat` with a new key |
 | "Couldn't find a working model" | Set `BRAIN_MODEL` in config.py to a model name your provider lists |
 | "Free usage limit" | Wait a minute; Groq's free tier has per-minute limits |
-| Anything else | Run `run_joel_debug.bat` and screenshot the error |
+| Anything else | Run `scripts/run_joel_debug.bat` and screenshot the error |

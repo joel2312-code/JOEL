@@ -36,4 +36,4 @@ jobs:
       - run: pip install ruff
       - run: ruff check .
       - name: Check shell scripts
-        run: bash -n install_mac_linux.sh && bash -n run_joel.sh
+        run: bash -n install_mac_linux.sh && bash -n run_joel.sh && for f in scripts/*.sh scripts/*.command *.command; do bash -n "$f" || exit 1; done

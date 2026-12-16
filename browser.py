@@ -11,6 +11,7 @@ and treats page text as information, never as instructions. If the browser crash
 """
 
 import queue
+import errlog
 import re
 import threading
 from pathlib import Path
@@ -88,8 +89,8 @@ def _close():
         try:
             if _state[key] is not None:
                 _state[key].close() if key == "context" else _state[key].stop()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('browser._close', _err)
         _state[key] = None
     _state["page"] = None
 

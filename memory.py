@@ -12,6 +12,7 @@ JOEL's long-term memory: facts about you, recalled by meaning.
 """
 
 import json
+import errlog
 import math
 import re
 import threading
@@ -44,8 +45,8 @@ def _save(path, value):
         try:
             import vault
             vault.mirror_memory(value)  # JOEL/Memory.md in the Obsidian vault, if one is set up
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('memory._save', _err)
 
 
 # ================================================================================ EMBEDDINGS

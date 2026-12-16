@@ -21,6 +21,7 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
+import errlog
 import config
 import macos
 
@@ -526,8 +527,8 @@ def send_whatsapp(to, message, confirmed=False):
                     time.sleep(1.5)
                     macos.press(["return"])
                     return f"Sent to {name} on WhatsApp."
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('extras.send_whatsapp', _err)
     return f"Opened WhatsApp with the message to {name} - press Enter to send it."
 
 

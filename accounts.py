@@ -24,6 +24,7 @@ from email.header import decode_header, make_header
 from email.message import EmailMessage
 from pathlib import Path
 
+import errlog
 from macos import script_name
 
 SYSTEM = platform.system()
@@ -133,8 +134,8 @@ def check_email(count=5, unread_only=True, search=""):
     finally:
         try:
             box.logout()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('accounts.check_email', _err)
 
 
 def read_email(number=1, search=""):
@@ -169,8 +170,8 @@ def read_email(number=1, search=""):
     finally:
         try:
             box.logout()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('accounts.read_email', _err)
 
 
 def find_email_address(name):
@@ -200,8 +201,8 @@ def find_email_address(name):
     finally:
         try:
             box.logout()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('accounts.find_email_address', _err)
 
 
 _draft = {}  # the last draft shown to the user, and which request it was made in

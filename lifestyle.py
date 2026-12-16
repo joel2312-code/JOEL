@@ -19,6 +19,7 @@ import threading
 import time
 from pathlib import Path
 
+import errlog
 import config
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -267,7 +268,7 @@ def _celebrate(name, streak):
     habit = name.lower()
     title = _title()
     weeks = streak // 7
-    span = (f"a full week" if streak == 7 else f"{weeks} weeks" if streak % 7 == 0 and streak < 60
+    span = ("a full week" if streak == 7 else f"{weeks} weeks" if streak % 7 == 0 and streak < 60
             else f"{streak} days")
     lines = [
         f"Splendid, {title}. {span.capitalize()} of {habit} without a single miss. I'm rather proud of you.",
@@ -309,8 +310,8 @@ def habit_check_in(habit, day="today"):
         try:
             import features
             features.play_sound("milestone")
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('lifestyle.habit_check_in', _err)
         return _celebrate(item["name"], streak)
     if is_new:
         return (f"New habit started: {name}. Day one, {_title()}. Check in each day to build the streak.")

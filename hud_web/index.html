@@ -378,6 +378,102 @@ body.mini .app { grid-template-columns: 1fr; grid-template-rows: 1fr; grid-templ
 body.mini .gutter, body.mini .top, body.mini .left, body.mini .right, body.mini .bottom, body.mini .wave-wrap, body.mini .status .sub, body.mini .compact-line { display: none; }
 body.mini .status .label { font-size: 10px; letter-spacing: 0.2em; }
 body.mini .backdrop::after { display: none; }
+/* ---------- focus mode: everything dims, the reactor slows to a pulse */
+.app .left .card, .app .right .card, .top .ticker, .bottom .chips, .wave-wrap { transition: opacity 0.8s, filter 0.8s; }
+body.focus .app .left .card, body.focus .app .right .card, body.focus .top .ticker, body.focus .bottom .chips,
+body.focus .wave-wrap { opacity: 0.22; filter: saturate(0.3); }
+body.focus .app .left .card:hover, body.focus .app .right .card:hover { opacity: 0.85; filter: none; }
+body.focus .backdrop { opacity: 0.4; }
+.focus-badge { display: none; margin-top: 8px; font: 600 10px var(--mono); letter-spacing: 0.22em; color: var(--accent);
+  padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.08);
+  cursor: pointer; }
+body.focus .focus-badge { display: inline-block; }
+
+/* ---------- habits */
+.habits-body { max-height: 200px; }
+.habits-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px 4px; padding-top: 2px; }
+.habit { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; border-radius: 9px; cursor: pointer; background: none; border: 0; color: inherit; font: inherit; }
+.habit:hover { background: rgba(var(--accent-rgb), 0.07); }
+.habit svg { width: 50px; height: 50px; overflow: visible; }
+.habit .track { stroke: rgba(255,255,255,0.08); }
+.habit .fill { stroke: var(--accent); transition: stroke-dashoffset 0.9s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.6)); }
+.habit.todo .fill { stroke: rgba(var(--accent-rgb), 0.45); filter: none; }
+.habit text { fill: var(--text); font: 600 15px var(--display); }
+.habit text.unit { fill: var(--muted); font: 500 7px var(--mono); letter-spacing: 0.12em; }
+.habit .hn { font-size: 10.5px; color: var(--muted); max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.habit .tick { position: absolute; top: 2px; right: 8px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); color: #0b0820; font-size: 9px; line-height: 14px; font-weight: 700; }
+.habit.todo .tick { display: none; }
+.habit .x { position: absolute; top: 0; left: 4px; width: 14px; height: 14px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.1); color: var(--muted); font-size: 10px; line-height: 14px; opacity: 0; cursor: pointer; }
+.habit:hover .x { opacity: 1; }
+.habit.pop svg { animation: habitpop 0.7s ease; }
+@keyframes habitpop { 30% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+/* ---------- desk clock */
+#desk { position: fixed; inset: 0; z-index: 65; display: none; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(90% 80% at 50% 45%, #110f24, #07060f 75%); cursor: none; user-select: none; }
+body.desk #desk { display: flex; animation: deskin 1.2s ease; }
+@keyframes deskin { from { opacity: 0; } to { opacity: 1; } }
+#desk .orb { position: absolute; width: 46vmin; height: 46vmin; border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0) 68%); animation: deskpulse 7s ease-in-out infinite; }
+@keyframes deskpulse { 50% { transform: scale(1.12); opacity: 0.55; } }
+#desk .inner { position: relative; text-align: center; transition: transform 3s ease; }
+#desk .dt { font: 200 min(22vmin, 220px)/1 var(--display); letter-spacing: -0.03em; color: var(--text); font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 40px rgba(var(--accent-rgb), 0.35); }
+#desk .dt em { font-style: normal; font-size: 0.24em; color: var(--accent); margin-left: 0.25em; letter-spacing: 0.08em; vertical-align: 0.9em; }
+#desk .dd { margin-top: 1.6vmin; font: 400 min(3.2vmin, 28px) var(--sans); color: var(--muted); letter-spacing: 0.04em; }
+#desk .dw { margin-top: 3.2vmin; display: flex; gap: 4vmin; justify-content: center; align-items: center; color: var(--text); font: 300 min(3.4vmin, 30px) var(--sans); }
+#desk .dw b { font: 300 min(6vmin, 54px) var(--display); }
+#desk .dw b sup { font-size: 0.45em; color: var(--muted); }
+#desk .dw span { color: var(--muted); text-transform: capitalize; }
+#desk .dr { margin-top: 3vmin; font: 500 min(2.2vmin, 18px) var(--mono); letter-spacing: 0.12em; color: var(--accent); min-height: 1em; }
+#desk .dh { margin-top: 4vmin; display: flex; gap: 3vmin; justify-content: center; }
+#desk .dh .habit { cursor: none; }
+#desk .dh .habit svg { width: min(8vmin, 70px); height: min(8vmin, 70px); }
+#desk .dh .habit .hn { font-size: min(1.6vmin, 13px); max-width: 12vmin; }
+#desk .dfoot { position: absolute; bottom: 3vmin; font: 500 10px var(--mono); letter-spacing: 0.24em; color: var(--faint); }
+
+/* ---------- camera: one photo */
+#cam { position: fixed; right: 22px; bottom: 96px; z-index: 95; width: 300px; display: none; padding: 10px; border-radius: 14px;
+  background: #12102a; border: 1px solid rgba(var(--accent-rgb), 0.35); box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+#cam.open { display: block; }
+#cam .frame { position: relative; border-radius: 9px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+#cam video, #cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#cam .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#cam .flash.go { animation: camflash 0.5s ease-out; }
+@keyframes camflash { 0% { opacity: 0.9; } 100% { opacity: 0; } }
+#cam .cap { display: flex; align-items: center; gap: 8px; margin-top: 8px; font: 600 9.5px var(--mono); letter-spacing: 0.16em; color: var(--muted); }
+#cam.done .cap i { background: var(--faint); box-shadow: none; }
+#cam .cap i { width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
+
+/* ---------- memory viewer */
+.mv-top { display: flex; gap: 8px; margin-bottom: 10px; }
+.mv-top .field { flex: 1; height: 30px; }
+.mv-intro { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
+.mv-sec { margin-top: 14px; }
+.mv-sec h5 { display: flex; align-items: center; gap: 8px; font: 600 9.5px var(--sans); letter-spacing: 0.18em; color: var(--muted); margin-bottom: 4px; }
+.mv-sec h5 small { color: var(--faint); font: 500 9.5px var(--mono); letter-spacing: 0.08em; }
+.mv-sec h5 .small-btn { margin-left: auto; }
+.mv-sec .mem .icon-btn { opacity: 0.55; }
+.mv-group { font-size: 9px; letter-spacing: 0.16em; color: var(--faint); margin: 8px 0 1px; font-weight: 600; }
+.hist { padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.05); font-size: 12px; line-height: 1.45; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; cursor: pointer; }
+.hist time { grid-column: 1 / -1; font: 500 9.5px var(--mono); color: var(--faint); letter-spacing: 0.06em; }
+.hist p { min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.hist p.j { color: var(--muted); grid-column: 1; }
+.hist.open p { white-space: normal; }
+.hist .icon-btn { grid-row: 2; grid-column: 2; align-self: start; opacity: 0.55; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-size: 12px; }
+.kv span { color: var(--muted); }
+.kv b { font-weight: 500; text-align: right; }
+.btn.danger { background: rgba(255,84,104,0.12); color: #ff8b98; border: 1px solid rgba(255,84,104,0.3); }
+
+/* ---------- wizard extras */
+.wiz .steplabel { font: 500 9.5px var(--mono); letter-spacing: 0.16em; color: var(--faint); margin: -4px 0 12px; }
+.wiz .trybox { display: flex; gap: 8px; margin: 6px 0 10px; }
+.wiz .trybox .field { flex: 1; height: 32px; }
+.wiz .reply { margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: rgba(var(--accent-rgb), 0.1); border: 1px solid rgba(var(--accent-rgb), 0.25); font-size: 13px; line-height: 1.5; }
+.wiz .reply b { display: block; font: 600 9.5px var(--mono); letter-spacing: 0.16em; color: var(--accent); margin-bottom: 3px; }
+.wiz .ok { color: #6ee7a8; font-size: 12px; margin-top: 8px; }
+.wiz .opt { color: var(--faint); font-size: 11px; margin: 10px 0 4px; letter-spacing: 0.04em; }
 </style>
 </head>
 <body>
@@ -426,6 +522,7 @@ body.mini .backdrop::after { display: none; }
     <div class="status">
       <div class="label" id="status">INITIALISING</div>
       <div class="sub" id="sub"></div>
+      <div class="focus-badge" id="focus-badge">FOCUS MODE</div>
     </div>
     <div class="compact-line" id="compact"></div>
     <div class="wave-wrap">
@@ -448,6 +545,11 @@ body.mini .backdrop::after { display: none; }
       <h2>MEMORY <button type="button" class="icon-btn" id="mem-plus" title="Teach JOEL something">+</button></h2>
       <div class="note-add" id="mem-add"><input class="field" id="mem-input" placeholder="e.g. My sister is called Maya — press Return" spellcheck="false"></div>
       <div class="list-body" id="memory"></div>
+    </section>
+    <section class="card" id="habits-card" data-panel="habits">
+      <h2>HABITS <span id="habits-count"></span><button type="button" class="icon-btn" id="habit-plus" title="Log a habit (new or existing)">+</button></h2>
+      <div class="note-add" id="habit-add"><input class="field" id="habit-input" placeholder="Did one today? e.g. Drank water — Return logs it" spellcheck="false"></div>
+      <div class="list-body habits-body" id="habits"></div>
     </section>
     <section class="card systems" data-panel="systems">
       <h2 style="margin-bottom:8px">SYSTEMS</h2>
@@ -512,6 +614,22 @@ body.mini .backdrop::after { display: none; }
   </div>
 </div>
 
+<div id="desk" title="Move the mouse or press a key to return">
+  <div class="orb"></div>
+  <div class="inner" id="desk-inner">
+    <div class="dt" id="desk-time">--:--</div>
+    <div class="dd" id="desk-date"></div>
+    <div class="dw" id="desk-weather"></div>
+    <div class="dr" id="desk-next"></div>
+    <div class="dh" id="desk-habits"></div>
+  </div>
+  <div class="dfoot">SAY “HEY JOEL” OR MOVE THE MOUSE</div>
+</div>
+<div id="cam">
+  <div class="frame"><video id="cam-video" muted playsinline></video><img id="cam-img" alt=""><div class="flash" id="cam-flash"></div></div>
+  <div class="cap"><i></i><span id="cam-cap">CAMERA</span></div>
+</div>
+
 <script>
 "use strict";
 // ------------------------------------------------------------------ themes & states
@@ -549,7 +667,8 @@ const MENU = [  // [label, what it does]; "#x" = toggle, "@x" = open a panel, "!
   ["Voice", "#voice"], ["Microphone", "#mic"],
   ["Settings", "@settings"], ["Diagnostics", "@diagnostics"],
   ["Model tests", "@tests"], ["Approvals log", "@approvals"],
-  ["Memory", "@memory"], ["Phone QR code", "@phone"],
+  ["Memory viewer", "@memory"], ["Phone QR code", "@phone"],
+  ["Focus mode", "%focus"], ["Desk clock now", "%desk"],
   ["Sizes", "@sizes"], ["Setup guide", "@setup"],
   ["Good morning", "good morning"], ["Back up now", "!backup"],
   ["Open data folder", "!open:data"], ["Open log", "!open:log"],
@@ -559,6 +678,7 @@ const S = {
   state: "booting", theme: "violet", accent: [155, 138, 255], target: [155, 138, 255],
   level: 0, levelSmooth: 0, levels: new Array(160).fill(0), info: {}, reminders: [], notes: [],
   started: Date.now(), cpuHist: [], mini: false, typing: null, memory: { facts: [], suggestions: [] }, tests: {},
+  habits: [], memview: null, mvQuery: "",
 };
 const $ = id => document.getElementById(id);
 const DEMO = location.search.includes("demo");
@@ -639,8 +759,8 @@ const hud = window.hud = {
 function handle(kind, v, history) {
   switch (kind) {
     case "reset": finishTyping(); $("messages").innerHTML = ""; break;
-    case "state": S.state = v; setAccent(); renderStatus(); stateSpike(v); break;
-    case "you": addMsg("you", v); break;
+    case "state": S.state = v; setAccent(); renderStatus(); stateSpike(v); if (v !== "listening") wake(); break;
+    case "you": addMsg("you", v); if (!history) wake(); break;
     case "joel": addMsg("joel", v, !history); break;
     case "sys": addMsg("sys", v); break;
     case "reminders": S.reminders = v || []; renderTimers(); break;
@@ -653,7 +773,12 @@ function handle(kind, v, history) {
     case "notes": S.notes = v || []; renderNotes(); break;
     case "tool": toolSpike(String(v || "")); break;
     case "phone": showPhone(v || {}); break;
-    case "memory": if (v) { S.memory = v; renderMemory(); } break;
+    case "memory": if (v) { S.memory = v; renderMemory(); if (S.panel === "memory") act("memview"); } break;
+    case "habits": S.habits = v || []; renderHabits(); renderDesk(); break;
+    case "memview": S.memview = v; if (S.panel === "memory") fillMemView(); break;
+    case "setup_test": wizardTest(v); break;
+    case "camera": takePhoto(v); break;
+    case "ui_prefs": applyUiPrefs(v); break;
     case "settings": S.settings = v; if (S.panel === "settings") renderSettings(); break;
     case "diagnostics": S.diag = v; if (S.panel === "diagnostics") renderDiagnostics(); break;
     case "approvals": S.approvals = v || []; if (S.panel === "approvals") renderApprovals(); break;
@@ -703,7 +828,7 @@ function renderInfo() {
     else $("cond").textContent = i.weather;
   }
   $("input").placeholder = `Type a command, or just say “${wakeName()}”…`;
-  renderStatus();
+  renderStatus(); applyFocus();
 }
 
 // ------------------------------------------------------------------ conversation
@@ -836,6 +961,7 @@ function tickClock() {
   }
   tickTimers();
   updateSpikeRate();
+  applyFocus(); checkDesk();
 }
 
 // ------------------------------------------------------------------ canvas helpers
@@ -869,7 +995,7 @@ const NS_DEFAULT = { layout: "ring", colours: "accent", ambient: 1, speed: 1, si
                      hidden: [], custom: [], pos: {} };
 const NS = Object.assign(JSON.parse(JSON.stringify(NS_DEFAULT)),
   (() => { try { return JSON.parse(localStorage.getItem(NEURAL_KEY) || "{}"); } catch (e) { return {}; } })());
-function saveNeural() { try { localStorage.setItem(NEURAL_KEY, JSON.stringify(NS)); } catch (e) { /* storage blocked */ } }
+function saveNeural(local) { try { localStorage.setItem(NEURAL_KEY, JSON.stringify(NS)); } catch (e) { /* storage blocked */ } if (!local) syncUiPrefs(); }
 function allNodes() { return BASE_NODES.concat(NS.custom.map(c => c.name)); }
 function visibleNodes() { return allNodes().filter(n => !NS.hidden.includes(n)); }
 function customRegex(words) {
@@ -1248,9 +1374,11 @@ function drawReactor(dt) {
   ctx.clearRect(0, 0, w, h);
   const cx = w / 2, cy = h / 2, R = Math.max(30, Math.min(w, h) * (S.mini ? 0.42 : 0.40 * reactorScale()));
   const st = S.state, L = S.levelSmooth;
-  const targetEnergy = { thinking: 1.0, speaking: 0.75, booting: 0.9, awake: 0.55, error: 0.4 }[st] ?? 0.3;
+  const calm = focusOn() && st === "listening";  // focus mode: a slow, dim pulse
+  ctx.globalAlpha = calm ? 0.3 + 0.28 * (0.5 + 0.5 * Math.sin(performance.now() / 1000 * 0.8)) : 1;
+  const targetEnergy = calm ? 0.04 : { thinking: 1.0, speaking: 0.75, booting: 0.9, awake: 0.55, error: 0.4 }[st] ?? 0.3;
   energy += (targetEnergy - energy) * Math.min(1, dt * 3);
-  phase += dt * (0.25 + energy * 1.1);
+  phase += dt * (0.25 + energy * 1.1) * (calm ? 0.35 : 1);
   boot = Math.min(1, boot + dt * 0.6);
   ctx.lineCap = "round";
 
@@ -1498,7 +1626,13 @@ function renderMenu() {
       b.classList.add("toggle"); b.children[0].textContent = on ? "●" : "○";
       b.children[1].textContent = label + (on ? " on" : " off");
       b.onclick = () => { S.info[cmd.slice(1)] = !on; act(cmd.slice(1), !on); renderMenu(); };
-    } else if (cmd[0] === "@") b.onclick = () => { closePops(); openPanel(cmd.slice(1)); };
+    } else if (cmd === "%focus") {
+      const on = focusOn();
+      b.classList.add("toggle"); b.children[0].textContent = on ? "●" : "○";
+      b.children[1].textContent = label + (on ? " on" : " off");
+      b.onclick = () => { closePops(); act("focus", !on); };
+    } else if (cmd === "%desk") b.onclick = () => enterDesk();
+    else if (cmd[0] === "@") b.onclick = () => { closePops(); openPanel(cmd.slice(1)); };
     else if (cmd[0] === "!") b.onclick = () => { closePops(); const [n, v] = cmd.slice(1).split(":"); act(n, v); };
     else b.onclick = () => { closePops(); runQuick(cmd); };
     grid.appendChild(b);
@@ -1511,7 +1645,15 @@ const LAYOUT_KEY = "joel.layout.v1";
 const L = Object.assign({ left: 284, right: 470, zoom: 100, reactor: 100, collapsed: { notes: true, memory: true } },
   (() => { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}"); } catch (e) { return {}; } })());
 function reactorScale() { return Math.min(1.2, L.reactor / 100); }
-function saveLayout() { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(L)); } catch (e) { /* storage blocked */ } }
+function saveLayout(local) { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(L)); } catch (e) { /* storage blocked */ } if (!local) syncUiPrefs(); }
+// The same settings are also saved by JOEL (data/settings.json), so they survive a new window or address.
+var uiPrefsTimer = null, uiPrefsApplied = false;
+function syncUiPrefs() { if (DEMO) return; clearTimeout(uiPrefsTimer); uiPrefsTimer = setTimeout(() => post("ui_prefs", { neural: NS, layout: L }), 800); }
+function applyUiPrefs(v) {
+  if (uiPrefsApplied || !v) return; uiPrefsApplied = true;
+  if (v.neural) { for (const k of Object.keys(NS)) delete NS[k]; Object.assign(NS, JSON.parse(JSON.stringify(NS_DEFAULT)), v.neural); saveNeural(true); }
+  if (v.layout) { Object.assign(L, v.layout); saveLayout(true); applyLayout(); }
+}
 function applyLayout() {
   const root = document.documentElement.style;
   root.setProperty("--left-w", L.left + "px"); root.setProperty("--right-w", L.right + "px");
@@ -1613,9 +1755,9 @@ const PANELS = {
   tests: ["MODEL TESTS", () => renderTests()],
   sizes: ["SIZES", () => renderSizes()],
   setup: ["SETUP GUIDE", () => { S.wiz = S.wiz || { step: 0, answers: {} }; renderWizard(); }],
+  memory: ["MEMORY VIEWER", () => { act("memview"); renderMemView(); }],
 };
 function openPanel(name) {
-  if (name === "memory") { setCollapsed($("memory-card"), false); toggleFull($("memory-card")); return; }
   if (name === "phone") { $("phone-btn").click(); return; }
   closePops(); S.panel = name;
   $("panel-title").textContent = PANELS[name][0];
@@ -1734,96 +1876,98 @@ function renderSizes() {
 }
 
 // ------------------------------------------------------------------ first-run setup guide (7 steps)
-const WIZ_STEPS = ["welcome", "provider", "key", "you", "mic", "permissions", "finish"];
+let WIZ_STEPS = ["welcome", "provider", "key", "test", "finish"];
 const FREE = { groq: "Free tier", gemini: "Free tier", nvidia: "Free credits", openrouter: "Some free models", cerebras: "Free tier", ollama: "Offline · free", lmstudio: "Offline · free" };
 function renderWizard() {
   const w = S.wiz, body = $("panel-body"), info = S.setup || { providers: (S.info.brains || []).map(b => ({ id: b.id, label: b.label, needs_key: true })), values: {} };
+  WIZ_STEPS = info.system === "Darwin" ? ["welcome", "provider", "key", "test", "permissions", "finish"] : ["welcome", "provider", "key", "test", "finish"];
+  w.step = Math.max(0, Math.min(w.step, WIZ_STEPS.length - 1));
   body.innerHTML = ""; $("panel-foot").innerHTML = "";
   const box = el("div", "wiz"), steps = el("div", "steps");
-  WIZ_STEPS.forEach((_, i) => steps.appendChild(el("i", i <= w.step ? "on" : "")));
-  box.appendChild(steps); body.appendChild(box);
   const step = WIZ_STEPS[w.step], a = w.answers;
   const provider = info.providers.find(p => p.id === a.provider);
+  const shown = WIZ_STEPS.filter(s => s !== "key" || !provider || provider.needs_key);
+  shown.forEach((s, i) => steps.appendChild(el("i", i <= shown.indexOf(step) ? "on" : "")));
+  box.appendChild(steps); body.appendChild(box);
+  if (step !== "welcome") box.appendChild(el("div", "steplabel", `STEP ${shown.indexOf(step)} OF ${shown.length - 1}`));
   const next = () => { w.step++; if (WIZ_STEPS[w.step] === "key" && provider && !provider.needs_key) w.step++; renderWizard(); };
   const back = () => { w.step--; if (WIZ_STEPS[w.step] === "key" && provider && !provider.needs_key) w.step--; renderWizard(); };
   if (step === "welcome") {
-    box.appendChild(el("h4", null, "Welcome to JOEL"));
-    box.appendChild(el("p", null, "Seven quick steps: choose the AI that powers JOEL, paste its key, tell him a little about you, check the microphone and the permissions, and you're done."));
+    box.appendChild(el("h4", null, "Let's get JOEL running"));
+    box.appendChild(el("p", null, "About two minutes: pick the AI that powers JOEL, paste its key, and try one real command. Everything else can wait."));
   } else if (step === "provider") {
     box.appendChild(el("h4", null, "Choose JOEL's brain"));
-    box.appendChild(el("p", null, "Groq or Gemini are free and a good start. You can add more later and switch any time."));
+    box.appendChild(el("p", null, "Not sure? Pick Groq or Gemini — both are free and fast. You can add more later."));
     const grid = el("div", "choices");
-    for (const p of info.providers) {
-      const c = el("button", "choice" + (a.provider === p.id ? " on" : ""), p.label); c.type = "button";
+    const order = ["groq", "gemini"], providers = info.providers.slice().sort((x, y) => (order.indexOf(x.id) + 1 || 99) - (order.indexOf(y.id) + 1 || 99));
+    for (const p of providers) {
+      const c = el("button", "choice" + (a.provider === p.id ? " on" : ""), p.label + (order.includes(p.id) ? "  ★" : "")); c.type = "button";
       c.appendChild(el("small", null, FREE[p.id] || (p.needs_key ? "Needs a paid key" : "")));
-      c.onclick = () => { a.provider = p.id; renderWizard(); }; grid.appendChild(c);
+      c.onclick = () => { if (a.provider !== p.id) { a.provider = p.id; w.test = null; } renderWizard(); };
+      c.ondblclick = () => { a.provider = p.id; w.test = null; next(); };
+      grid.appendChild(c);
     }
     box.appendChild(grid);
   } else if (step === "key") {
     box.appendChild(el("h4", null, `Paste your ${provider ? provider.label : ""} key`));
-    const p = el("p", null, "Get one at "); const link = el("a", null, provider && provider.page || "the provider's website");
+    const p = el("p", null, "1. Open "); const link = el("a", null, provider && provider.page || "the provider's website");
     link.href = provider && provider.page || "#"; link.target = "_blank"; p.appendChild(link);
-    p.append(", copy it, and paste it here. It's saved only on this computer (in the .env file)."); box.appendChild(p);
+    p.append(" and sign in.  2. Create a key and copy it.  3. Paste it below. It stays on this computer (in the .env file)."); box.appendChild(p);
     const input = el("input", "field"); input.type = "password"; input.placeholder = "Paste the key"; input.value = a.key || "";
-    input.oninput = () => a.key = input.value.trim(); box.appendChild(input); setTimeout(() => input.focus(), 50);
-  } else if (step === "you") {
-    box.appendChild(el("h4", null, "About you"));
+    input.oninput = () => { a.key = input.value.trim(); w.test = null; };
+    input.onkeydown = e => { if (e.key === "Enter" && a.key) { w.error = ""; next(); } };
+    box.appendChild(input); setTimeout(() => input.focus(), 50);
+  } else if (step === "test") {
+    box.appendChild(el("h4", null, "Try one command"));
+    box.appendChild(el("p", null, "This sends a real question with your key, so you know JOEL works before anything is saved."));
+    const row = el("div", "trybox"), input = el("input", "field");
+    input.value = a.command || "Introduce yourself in one sentence."; input.oninput = () => a.command = input.value;
+    const run = el("button", "btn primary", w.testing ? "Testing…" : "Run"); run.type = "button";
+    const go = () => { if (w.testing) return; a.command = input.value.trim() || "Introduce yourself in one sentence."; w.testing = true; w.test = null; w.error = "";
+      act("setup_test", { provider: a.provider, key: a.key, command: a.command }); renderWizard(); };
+    run.onclick = go; input.onkeydown = e => { if (e.key === "Enter") go(); };
+    row.append(input, run); box.appendChild(row);
+    if (w.test && w.test.ok) {
+      const r = el("div", "reply"); r.appendChild(el("b", null, "JOEL")); r.append(w.test.reply); box.appendChild(r);
+      box.appendChild(el("div", "ok", `✓ It works — ${w.test.model}, answered in ${w.test.seconds}s.`));
+    } else if (w.test && !w.test.ok) w.error = w.test.error;
+    if (!w.test && !w.testing) setTimeout(() => { if (S.wiz === w && WIZ_STEPS[w.step] === "test" && !w.test && !w.testing && !w.autoTried) { w.autoTried = true; go(); } }, 300);
+  } else if (step === "permissions") {
+    box.appendChild(el("h4", null, "Permissions"));
+    box.appendChild(el("p", null, "macOS keeps you in control. Click each button and switch JOEL on in the page that opens (if you start JOEL from Terminal, switch Terminal on instead)."));
+    for (const [label, action] of [["Microphone", "mac_microphone"], ["Accessibility (keys, typing, windows)", "mac_accessibility"], ["Screen Recording (seeing the screen)", "mac_screen"]]) {
+      const row = el("div", "form-row"); row.appendChild(el("label", null, label));
+      const b = el("button", "small-btn", "Allow…"); b.type = "button"; b.onclick = () => act("diag_fix", action); row.appendChild(b); box.appendChild(row);
+    }
+  } else if (step === "finish") {
+    box.appendChild(el("h4", null, "Done — almost"));
+    box.appendChild(el("p", null, "Click Finish and JOEL restarts ready to go. Then say “Hey Joel” or just type."));
+    box.appendChild(el("div", "opt", "OPTIONAL — you can change these any time in Settings"));
     const v = Object.assign({}, info.values, a);
     for (const [key, label] of [["USER_TITLE", "What should JOEL call you?"], ["CITY", "Your city (for the weather)"]]) {
       const row = el("div", "form-row"); row.appendChild(el("label", null, label));
       const input = el("input", "field"); input.value = v[key] || ""; input.oninput = () => a[key] = input.value; a[key] = input.value;
       row.appendChild(input); box.appendChild(row);
     }
-    const row = el("div", "form-row"); row.appendChild(el("label", null, "Temperature"));
-    const sel = el("select", "field"); for (const o of ["C", "F"]) { const opt = el("option", null, "°" + o); opt.value = o; sel.appendChild(opt); }
-    sel.value = v.TEMPERATURE_UNIT || "C"; a.TEMPERATURE_UNIT = sel.value; sel.onchange = () => a.TEMPERATURE_UNIT = sel.value;
-    row.appendChild(sel); box.appendChild(row);
-  } else if (step === "mic") {
-    box.appendChild(el("h4", null, "Check the microphone"));
-    box.appendChild(el("p", null, "Click Test and say something — the bar should move. (Your browser may ask to use the microphone just for this test.)"));
-    const meter = el("div", "meter-test"), bar = el("i"); meter.appendChild(bar); box.appendChild(meter);
-    const status = el("p"); box.appendChild(status);
-    const test = el("button", "small-btn", "Test"); test.type = "button"; box.appendChild(test);
-    test.onclick = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const ctx = new AudioContext(), src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
-        src.connect(an); const data = new Uint8Array(an.fftSize); let peak = 0; const t0 = performance.now();
-        const tick = () => { an.getByteTimeDomainData(data); let m = 0; for (const x of data) m = Math.max(m, Math.abs(x - 128) / 128);
-          peak = Math.max(peak, m); bar.style.width = Math.min(100, m * 250) + "%";
-          if (performance.now() - t0 < 5000 && S.panel === "setup") requestAnimationFrame(tick);
-          else { stream.getTracks().forEach(t => t.stop()); ctx.close(); status.textContent = peak > 0.05 ? "✓ The microphone works." : "I didn't hear anything — check it's plugged in and not muted."; } };
-        status.textContent = "Listening for 5 seconds…"; tick();
-      } catch (e) { status.textContent = "The test couldn't use the microphone here (" + e.name + "). You can skip this — JOEL will tell you if he can't hear you."; }
-    };
-  } else if (step === "permissions") {
-    box.appendChild(el("h4", null, "Permissions"));
-    if (info.system === "Darwin") {
-      box.appendChild(el("p", null, "macOS keeps you in control. Click each button and switch JOEL on in the page that opens (if you start JOEL from Terminal, switch Terminal on instead)."));
-      for (const [label, action] of [["Microphone", "mac_microphone"], ["Accessibility (keys, typing, windows)", "mac_accessibility"], ["Screen Recording (seeing the screen)", "mac_screen"]]) {
-        const row = el("div", "form-row"); row.appendChild(el("label", null, label));
-        const b = el("button", "small-btn", "Allow…"); b.type = "button"; b.onclick = () => act("diag_fix", action); row.appendChild(b); box.appendChild(row);
-      }
-    } else if (info.system === "Windows") {
-      box.appendChild(el("p", null, "Windows needs to let desktop apps use the microphone. If JOEL can't hear you later, open this page and switch it on."));
-      const b = el("button", "small-btn", "Microphone privacy settings"); b.type = "button"; b.onclick = () => act("diag_fix", "win_microphone"); box.appendChild(b);
-    } else box.appendChild(el("p", null, "Nothing to allow on this system."));
-    const row = el("div", "form-row"); row.style.marginTop = "12px"; row.appendChild(el("label", null, "Start JOEL when I log in"));
+    const row = el("div", "form-row"); row.appendChild(el("label", null, "Start JOEL when I log in"));
     const sw = el("button", "switch" + (a.START_AT_LOGIN ? " on" : "")); sw.type = "button";
     sw.onclick = () => { a.START_AT_LOGIN = !a.START_AT_LOGIN; sw.classList.toggle("on"); }; row.appendChild(sw); box.appendChild(row);
-  } else if (step === "finish") {
-    box.appendChild(el("h4", null, "All set"));
-    box.appendChild(el("p", null, `JOEL will check your ${provider ? provider.label : ""} key, save everything and restart. Then say “Hey Joel” or just type.`));
   }
   const err = el("div", "error", w.error || ""); box.appendChild(err);
   if (w.step > 0 && !w.busy) footButton("Back", () => { w.error = ""; back(); });
   if (!S.setup) footButton("Close", closePanel);
-  if (step === "finish") footButton(w.busy ? "Checking…" : "Finish", () => { if (w.busy) return; w.busy = true; w.error = ""; act("setup_save", a); renderWizard(); }, true);
-  else footButton("Next", () => {
+  if (step === "finish") footButton(w.busy ? "Saving…" : "Finish", () => { if (w.busy) return; w.busy = true; w.error = ""; act("setup_save", a); renderWizard(); }, true);
+  else footButton(step === "test" && !(w.test && w.test.ok) ? "Skip" : step === "welcome" ? "Start" : "Next", () => {
     if (step === "provider" && !a.provider) { w.error = "Choose one to continue."; renderWizard(); return; }
     if (step === "key" && !a.key) { w.error = "Paste the key to continue."; renderWizard(); return; }
     w.error = ""; next();
   }, true);
+}
+function wizardTest(r) {
+  const w = S.wiz; if (!w) return;
+  w.testing = false; w.test = r || { ok: false, error: "No answer." };
+  if (r && r.ok) w.error = "";
+  if (S.panel === "setup") renderWizard();
 }
 function wizardResult(r) {
   const w = S.wiz || (S.wiz = { step: 0, answers: {} }); w.busy = false;
@@ -1831,7 +1975,223 @@ function wizardResult(r) {
   w.error = r.error || "Something went wrong."; w.step = WIZ_STEPS.indexOf("key"); renderWizard();
 }
 
+
+// ------------------------------------------------------------------ focus mode
+function focusOn() { return !!(S.info.focus && S.info.focus.on); }
+function applyFocus() {
+  const f = S.info.focus || {};
+  document.body.classList.toggle("focus", !!f.on);
+  if (!f.on) return;
+  let t = "FOCUS MODE";
+  if (f.until) { const left = Math.max(0, Math.ceil((f.until * 1000 - Date.now()) / 60000)); t += ` · ${left} MIN LEFT`; }
+  if (f.held) t += ` · ${f.held} WAITING`;
+  $("focus-badge").textContent = t;
+}
+$("focus-badge").onclick = () => act("focus", false);
+$("focus-badge").title = "Click to end focus mode";
+
+// ------------------------------------------------------------------ habits
+function ringSvg(h, size) {
+  const r = 20, c = 2 * Math.PI * r, span = Math.max(1, h.next - h.prev);
+  const frac = h.streak <= 0 ? 0 : Math.max(0.04, Math.min(1, (h.streak - h.prev) / span || (h.streak >= h.next ? 1 : 0)));
+  return `<svg viewBox="0 0 50 50"><circle class="track" cx="25" cy="25" r="${r}" fill="none" stroke-width="4"/>` +
+    `<circle class="fill" cx="25" cy="25" r="${r}" fill="none" stroke-width="4" stroke-linecap="round" transform="rotate(-90 25 25)"` +
+    ` stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - frac)).toFixed(2)}"/>` +
+    `<text x="25" y="27" text-anchor="middle" dominant-baseline="middle">${h.streak}</text>` +
+    `<text class="unit" x="25" y="38" text-anchor="middle">${h.streak === 1 ? "DAY" : "DAYS"}</text></svg>`;
+}
+function habitButton(h, interactive) {
+  const b = el(interactive ? "button" : "div", "habit" + (h.done_today ? "" : " todo"));
+  if (interactive) b.type = "button";
+  b.innerHTML = ringSvg(h) + '<span class="tick">✓</span>';
+  b.appendChild(el("span", "hn", h.name));
+  if (interactive) {
+    b.title = (h.done_today ? "Done today" : "Click to log today") + ` · best ${h.best} · next milestone ${h.next}`;
+    b.onclick = () => { if (h.done_today) return; b.classList.add("pop"); act("habit_check", h.name); };
+    const x = el("button", "x", "×"); x.type = "button"; x.title = "Stop tracking";
+    x.onclick = ev => { ev.stopPropagation(); if (x.dataset.sure) act("habit_remove", h.name); else { x.dataset.sure = 1; x.textContent = "?"; x.title = "Click again to stop tracking " + h.name; } };
+    b.appendChild(x);
+  }
+  return b;
+}
+function renderHabits() {
+  const box = $("habits"), list = S.habits || []; box.innerHTML = "";
+  const count = $("habits-count"); count.textContent = list.length ? `${list.filter(h => h.done_today).length}/${list.length} TODAY` : "";
+  if (!list.length) { box.appendChild(el("div", "empty", "No habits yet. Say “Hey Joel, I drank water today” or click +.")); return; }
+  const grid = el("div", "habits-grid"); box.appendChild(grid);
+  for (const h of list) grid.appendChild(habitButton(h, true));
+}
+$("habit-plus").onclick = e => {
+  e.stopPropagation(); setCollapsed($("habits-card"), false);
+  $("habit-add").classList.toggle("show"); if ($("habit-add").classList.contains("show")) $("habit-input").focus();
+};
+$("habit-input").addEventListener("keydown", e => {
+  if (e.key === "Enter") { const v = e.target.value.trim(); if (v) act("habit_add", v); e.target.value = ""; $("habit-add").classList.remove("show"); }
+  if (e.key === "Escape") { e.stopPropagation(); $("habit-add").classList.remove("show"); }
+});
+
+// ------------------------------------------------------------------ desk clock (when idle)
+let lastActivity = Date.now();
+function wake() { lastActivity = Date.now(); if (document.body.classList.contains("desk")) document.body.classList.remove("desk"); }
+for (const ev of ["mousemove", "mousedown", "keydown", "wheel", "touchstart"]) addEventListener(ev, wake, { passive: true });
+function deskMinutes() { const m = S.info.desk_clock; return m == null ? 3 : +m || 0; }
+function enterDesk() { closePops(); document.body.classList.add("desk"); renderDesk(); }
+function checkDesk() {
+  if (document.body.classList.contains("desk")) { renderDesk(); return; }
+  const m = deskMinutes();
+  if (!m || S.mini || S.panel || S.state !== "listening" || document.querySelector(".card.full")) return;
+  if (Date.now() - lastActivity > m * 60000) enterDesk();
+}
+function renderDesk() {
+  if (!document.body.classList.contains("desk")) return;
+  const now = new Date();
+  const t = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), m = t.match(/^(.*?)(\s?[AP]M)$/i);
+  $("desk-time").innerHTML = m ? `${m[1]}<em>${m[2].trim()}</em>` : t;
+  $("desk-date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  const w = String(S.info.weather || ""), wm = w.match(/(-?\d+)\s*°?\s*([CF])?\s*(.*)/i);
+  $("desk-weather").innerHTML = "";
+  if (wm) {
+    const b = el("b"); b.innerHTML = `${wm[1]}<sup>°${(wm[2] || "C").toUpperCase()}</sup>`;
+    $("desk-weather").append(b, el("span", null, (wm[3] || "").toLowerCase() + (S.info.city ? " · " + S.info.city : "")));
+  } else if (w) $("desk-weather").appendChild(el("span", null, w));
+  const next = (S.reminders || [])[0];
+  let r = "";
+  if (focusOn()) r = $("focus-badge").textContent;
+  else if (next) {
+    const due = new Date(next.due * 1000), mins = Math.round((due - now) / 60000);
+    r = (next.kind === "timer" || next.kind === "focus") ? `⏱ ${next.text.toUpperCase()} · ${Math.max(0, mins)} MIN`
+      : `NEXT · ${String(next.text).toUpperCase()} · ${due.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  }
+  $("desk-next").textContent = r;
+  const hb = $("desk-habits"); hb.innerHTML = "";
+  for (const h of (S.habits || []).slice(0, 6)) hb.appendChild(habitButton(h, false));
+  // drift slowly so nothing burns into the screen
+  const k = Math.floor(Date.now() / 60000);
+  $("desk-inner").style.transform = `translate(${Math.sin(k * 1.7) * 2.2}vmin, ${Math.cos(k * 1.3) * 2.2}vmin)`;
+}
+$("desk").addEventListener("click", wake);
+
+// ------------------------------------------------------------------ camera: one photo, only when asked
+async function takePhoto(req) {
+  const id = req && req.id; if (!id) return;
+  const fail = msg => { post("photo", { id, error: msg }); $("cam-cap").textContent = "CAMERA · " + msg.toUpperCase(); setTimeout(() => $("cam").classList.remove("open"), 3500); };
+  if (!S.info.camera) { post("photo", { id, error: "the camera is switched off in Settings" }); return; }
+  const cam = $("cam"), video = $("cam-video"), img = $("cam-img");
+  img.style.display = "none"; video.style.display = "block";
+  $("cam-cap").textContent = "CAMERA ON · TAKING ONE PHOTO"; cam.classList.remove("done"); cam.classList.add("open");
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    await new Promise(r => setTimeout(r, 900));  // let the exposure settle
+    const c = document.createElement("canvas"); c.width = video.videoWidth || 1280; c.height = video.videoHeight || 720;
+    c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+    stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null;
+    const data = c.toDataURL("image/jpeg", 0.85);
+    $("cam-flash").classList.remove("go"); void $("cam-flash").offsetWidth; $("cam-flash").classList.add("go");
+    img.src = data; img.style.display = "block"; video.style.display = "none";
+    $("cam-cap").textContent = "CAMERA OFF · PHOTO SENT TO JOEL · NOT SAVED"; cam.classList.add("done");
+    post("photo", { id, image: data });
+    setTimeout(() => { cam.classList.remove("open"); img.src = ""; }, 4000);
+  } catch (e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    cam.classList.add("done");
+    fail(e && e.name === "NotAllowedError" ? "camera permission was refused in the HUD window"
+      : e && e.name === "NotFoundError" ? "no camera was found" : "camera error: " + (e && e.message || e));
+  }
+}
+
+// ------------------------------------------------------------------ memory viewer
+const MV_GROUPS = [["FAMILY & PEOPLE", /\b(wife|husband|partner|son|daughter|sister|brother|mum|mom|mother|dad|father|family|kid|child|friend|cousin|aunt|uncle|grand\w*|called|name)\b/i],
+  ["FOOD & HEALTH", /\b(food|eat|allerg\w*|vegetarian|vegan|dish|meal|drink|diet|halal|coffee|tea|dentist|doctor|gym)\b/i],
+  ["WORK & STUDY", /\b(work|job|office|company|boss|manager|colleague|career|school|course|study|exam|project|client)\b/i],
+  ["HOME & PLACES", /\b(live|lives|home|city|house|address|country|from|car)\b/i],
+  ["DATES", /\b(birthday|born|anniversary|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}(st|nd|rd|th))\b/i],
+  ["PREFERENCES", /\b(prefer\w*|likes?|loves?|hates?|favou?rite|always|never|wants?|don'?t)\b/i]];
+function mvGroup(f) { for (const [g, re] of MV_GROUPS) if (re.test(f)) return g; return "OTHER"; }
+function renderMemView() {
+  const body = $("panel-body");
+  if (!body.querySelector("#mv-list")) {
+    body.innerHTML = ""; $("panel-foot").innerHTML = "";
+    body.appendChild(el("p", "mv-intro", "Everything JOEL keeps about you, all stored only on this computer. Edit or delete anything — he forgets it straight away."));
+    const top = el("div", "mv-top"); const q = el("input", "field"); q.id = "mv-q"; q.placeholder = "Search memories, conversations, settings…";
+    q.value = S.mvQuery || ""; q.oninput = () => { S.mvQuery = q.value; fillMemView(); };
+    top.appendChild(q); body.appendChild(top);
+    const list = el("div"); list.id = "mv-list"; body.appendChild(list);
+    footButton("Forget all facts", ev => {
+      const b = ev.currentTarget;
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Really forget every fact?"; b.className = "btn danger"; return; }
+      act("mem_wipe"); b.dataset.sure = ""; b.textContent = "Forget all facts"; b.className = "btn ghost";
+    });
+    footButton("Close", closePanel, true);
+  }
+  fillMemView();
+}
+function fillMemView() {
+  const list = $("mv-list"); if (!list) return; list.innerHTML = "";
+  const v = S.memview; if (!v) { list.appendChild(el("div", "empty", "Loading…")); return; }
+  const q = (S.mvQuery || "").trim().toLowerCase(), hit = t => !q || String(t).toLowerCase().includes(q);
+  const sec = (title, count, extra) => { const s = el("div", "mv-sec"), h = el("h5", null, title); h.appendChild(el("small", null, count));
+    if (extra) h.appendChild(extra); s.appendChild(h); list.appendChild(s); return s; };
+  const row = (box, text, buttons) => {
+    const r = el("div", "mem"), p = el("p", null, text); r.appendChild(p);
+    for (const [label, title, fn] of buttons) { const b = el("button", "icon-btn", label); b.type = "button"; b.title = title; b.onclick = e => { e.stopPropagation(); fn(p); }; r.appendChild(b); }
+    box.appendChild(r);
+  };
+  // facts
+  const add = el("button", "small-btn", "+ Add"); add.type = "button";
+  add.onclick = () => { const t = prompt("Something JOEL should remember about you:"); if (t && t.trim()) memAct("mem_add", t.trim()); };
+  const facts = v.facts.map((f, i) => [f, i]).filter(([f]) => hit(f));
+  const fs = sec("FACTS ABOUT YOU", `${v.facts.length}`, add);
+  if (!facts.length) fs.appendChild(el("div", "empty", q ? "No facts match." : "Nothing yet. Say “Hey Joel, remember that…”"));
+  const groups = {};
+  for (const [f, i] of facts) (groups[mvGroup(f)] = groups[mvGroup(f)] || []).push([f, i]);
+  for (const g of MV_GROUPS.map(x => x[0]).concat(["OTHER"])) {
+    if (!groups[g]) continue;
+    fs.appendChild(el("div", "mv-group", g));
+    for (const [f, i] of groups[g]) row(fs, f, [["✎", "Edit", p => { S.memory.facts = v.facts; editFact(p, i); }], ["×", "Forget this", () => memAct("mem_del", String(i))]]);
+  }
+  // suggestions
+  const sugg = v.suggestions.map((f, i) => [f, i]).filter(([f]) => hit(f));
+  if (sugg.length) {
+    const ss = sec("JOEL NOTICED — SAVE?", `${sugg.length}`);
+    for (const [f, i] of sugg) row(ss, f, [["✓", "Remember this", () => memAct("mem_accept", String(i))], ["×", "Ignore", () => memAct("mem_reject", String(i))]]);
+  }
+  // conversations
+  const hist = v.history.filter(h => hit(h.user) || hit(h.joel)).reverse();
+  const clear = el("button", "small-btn", "Clear all"); clear.type = "button";
+  clear.onclick = () => { if (!clear.dataset.sure) { clear.dataset.sure = 1; clear.textContent = "Sure? Click again"; return; } act("hist_clear"); };
+  const hs = sec("PAST CONVERSATIONS", `${v.history.length} · KEPT ${v.history_days} DAYS`, v.history.length ? clear : null);
+  if (!hist.length) hs.appendChild(el("div", "empty", q ? "No conversations match." : "No saved conversations."));
+  for (const h of hist.slice(0, 150)) {
+    const r = el("div", "hist"); const when = h.time ? new Date(h.time) : null;
+    r.appendChild(el("time", null, when && !isNaN(when) ? when.toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : ""));
+    r.appendChild(el("p", null, "You: " + h.user));
+    const x = el("button", "icon-btn", "×"); x.type = "button"; x.title = "Delete this exchange";
+    x.onclick = e => { e.stopPropagation(); act("hist_del", String(h.i)); r.remove(); };
+    r.appendChild(x);
+    r.appendChild(el("p", "j", "JOEL: " + h.joel));
+    r.onclick = () => r.classList.toggle("open");
+    hs.appendChild(r);
+  }
+  // habits
+  const habits = (v.habits || []).filter(h => hit(h.name));
+  if (habits.length) {
+    const hb = sec("HABITS JOEL TRACKS", `${habits.length}`), kv = el("div", "kv"); hb.appendChild(kv);
+    for (const h of habits) { kv.appendChild(el("span", null, h.name)); kv.appendChild(el("b", null, `${h.streak} day streak · best ${h.best}`)); }
+  }
+  // settings & routines
+  const settings = (v.settings || []).filter(s => hit(s.label) || hit(s.value));
+  const edit = el("button", "small-btn", "Edit"); edit.type = "button"; edit.onclick = () => openPanel("settings");
+  const st = sec("PREFERENCES JOEL FOLLOWS", `${settings.length}`, edit), kv = el("div", "kv"); st.appendChild(kv);
+  if (hit("theme colour")) { kv.appendChild(el("span", null, "Theme colour")); kv.appendChild(el("b", null, String(v.theme))); }
+  for (const s of settings) { kv.appendChild(el("span", null, s.label)); kv.appendChild(el("b", null, s.value || "—")); }
+  const routines = (v.routines || []).filter(hit);
+  if (routines.length) { const rs = sec("ROUTINES", `${routines.length}`); rs.appendChild(el("p", "mv-intro", routines.join(" · "))); }
+}
+
 // ------------------------------------------------------------------ start
+renderHabits();
 renderStatus(); renderTimers(); renderNotes(); renderMemory(); setAccent(); tickClock(); applyLayout();
 setInterval(tickClock, 1000);
 requestAnimationFrame(frame);
@@ -1840,6 +2200,9 @@ function connect() {
   const es = new EventSource("/events?t=" + encodeURIComponent(TOKEN));
   es.onmessage = e => { try { hud.push(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(connect, 2000); };
+  setTimeout(() => {  // JOEL has no saved copy yet: give him this window's settings
+    if (!uiPrefsApplied) { let has = false; try { has = !!(localStorage.getItem(NEURAL_KEY) || localStorage.getItem(LAYOUT_KEY)); } catch (e) {} if (has) { uiPrefsApplied = true; syncUiPrefs(); } }
+  }, 3000);
 }
 connect();
 

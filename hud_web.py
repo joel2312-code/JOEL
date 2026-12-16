@@ -391,7 +391,7 @@ class HUD:
                         level = value if level is None else max(level, value)
                         continue
                     if kind == "mini":
-                        self.set_mini(bool(value))
+                        self.set_mini(not self.mini if value == "toggle" else bool(value))
                         continue
                     self._remember(kind, value)
                     batch.append([kind, value])

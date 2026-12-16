@@ -16,6 +16,7 @@ import threading
 import time
 from pathlib import Path
 
+import errlog
 import macos
 
 SYSTEM = platform.system()
@@ -660,8 +661,8 @@ def active_window_title():
         for _, other in list_window_handles():  # next window down in the stack
             if other != "J.O.E.L.":
                 return other
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('desktop.active_window_title', _err)
     return ""
 
 

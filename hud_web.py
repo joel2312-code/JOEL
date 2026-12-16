@@ -10,6 +10,7 @@ Same interface as hud.HUD: HUD(events, on_close, on_text, on_talk, on_stop), .ru
 """
 
 import datetime
+import errlog
 import json
 import os
 import platform
@@ -127,8 +128,8 @@ class HUD:
                 import ctypes
                 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("JOEL.Assistant")
                 ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # exact window sizes
-            except Exception:
-                pass
+            except Exception as _err:
+                errlog.note('hud_web.HUD.__init__', _err)
 
     # ------------------------------------------------------------------------- web server
     def _start_server(self):
@@ -454,8 +455,8 @@ class HUD:
                 else:
                     os.kill(pid, 15)
                 time.sleep(1)
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('hud_web.HUD._close_leftover_window', _err)
 
     def _launch(self):
         PROFILE.mkdir(parents=True, exist_ok=True)
@@ -516,8 +517,8 @@ class HUD:
                 pass
         try:
             self.server.shutdown()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('hud_web.HUD.close', _err)
 
     # ------------------------------------------------------------------------- mini mode
     def set_mini(self, mini):

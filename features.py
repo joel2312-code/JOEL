@@ -22,6 +22,7 @@ import wave
 import zlib
 from pathlib import Path
 
+import errlog
 import config
 import macos
 
@@ -273,8 +274,8 @@ def daily_briefing():
                  if today else "No reminders today.")
     try:
         parts.append(skills.system_status())
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('features.daily_briefing', _err)
     return " ".join(parts)
 
 
@@ -375,8 +376,8 @@ def play_sound(name):
             import lifestyle
             if lifestyle.in_focus():
                 return  # focus mode: no chimes
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('features.play_sound', _err)
     path = DATA / "sounds" / f"{name}.wav"
     try:
         if not path.exists():
@@ -489,8 +490,8 @@ class SystemStats:
                 self._update_mac()
             elif SYSTEM == "Linux":
                 self._update_linux()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('features.SystemStats.update', _err)
 
     def _update_mac(self):
         try:
@@ -499,18 +500,18 @@ class SystemStats:
                 busy, total = now[0] - self._last_cpu[0], now[1] - self._last_cpu[1]
                 self.cpu = max(0.0, min(100.0, 100.0 * busy / total))
             self._last_cpu = now
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('features.SystemStats._update_mac', _err)
         try:
             self.memory = macos.memory_percent()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('features.SystemStats._update_mac', _err)
         if time.time() - getattr(self, "_last_battery_check", 0) > 20:  # pmset is a process: not every second
             self._last_battery_check = time.time()
             try:
                 self.battery, self.charging = macos.battery()
-            except Exception:
-                pass
+            except Exception as _err:
+                errlog.note('features.SystemStats._update_mac', _err)
 
     def _update_windows(self):
         k32 = ctypes.windll.kernel32
@@ -638,7 +639,6 @@ class Monitor:
             return
         quiet = is_quiet_time()
         self.next_check = time.time() + 20
-        title = config.USER_TITLE.capitalize()
         try:
             if not hasattr(self, "stats"):
                 self.stats = SystemStats()
@@ -856,8 +856,8 @@ def get_selected_text():
     finally:
         try:
             _clipboard_set(previous if previous is not None else "")
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('features.get_selected_text', _err)
     if not selected or selected == marker or not selected.strip():
         return "Nothing seems to be selected. Highlight some text first."
     clipped = selected if len(selected) <= 6000 else selected[:6000] + " ... (cut off)"
@@ -883,8 +883,8 @@ def start_focus(minutes=25, task=""):
     elif getattr(config, "FOCUS_SHOWS_DESKTOP", False) and IS_MAC:
         try:
             macos.hide_other_apps()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('features.start_focus', _err)
     return f"Focus session started for {minutes:g} minutes" + (f" on {task}" if task else "") + \
         ". I'll stay quiet and tell you when it's break time."
 
@@ -1017,8 +1017,8 @@ def _capture_windows(rect=None):
         if old_context is not None:
             try:
                 user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(old_context))
-            except Exception:
-                pass
+            except Exception as _err:
+                errlog.note('features._capture_windows', _err)
     pixels = np.frombuffer(buffer.raw, dtype=np.uint8).reshape(height, width, 4)
     return width, height, pixels[:, :, 2::-1].copy()  # BGRA -> RGB
 
@@ -1220,8 +1220,8 @@ def log_conversation(user, reply):
     try:
         import vault
         vault.mirror_conversation(user, reply)  # Markdown copy in the Obsidian vault, if one is set up
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('features.log_conversation', _err)
 
 
 def _trim_history(path):

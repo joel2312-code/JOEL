@@ -7,6 +7,7 @@ macOS permission page).
 """
 
 import ctypes
+import errlog
 import os
 import platform
 import shutil
@@ -78,8 +79,8 @@ def allow(action):
             options = cf.CFDictionaryCreate(None, keys, values, 1, None, None)
             lib.AXIsProcessTrustedWithOptions.argtypes = [ctypes.c_void_p]
             lib.AXIsProcessTrustedWithOptions(options)  # shows macOS's own "allow" prompt
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('diagnostics.allow', _err)
         import macos
         macos.open_settings("accessibility")
     elif action == "mac_screen":

@@ -28,6 +28,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
+import errlog  # noqa: E402
 import macos  # noqa: E402
 
 macos.fix_certificates()  # python.org Python on a Mac can't make HTTPS calls without this
@@ -58,8 +59,8 @@ def show_message(title, text):
             root.withdraw()
             messagebox.showinfo(title, text)
             root.destroy()
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('joel.show_message', _err)
     else:
         input("Press Enter to close...")
 
@@ -169,8 +170,8 @@ class Voice:
                         if hint in lowered:
                             self.mac_voice = re.split(r"\s{2,}", original.strip())[0]
                             return
-            except Exception:
-                pass
+            except Exception as _err:
+                errlog.note('joel.Voice._setup', _err)
             return
         import pyttsx3
         self.engine = pyttsx3.init()
@@ -896,8 +897,8 @@ def speech_hint():
     try:
         contacts = features._load("contacts.json", {})
         words += [c.get("name", "") for c in contacts.values() if isinstance(c, dict)][:15]
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('joel.speech_hint', _err)
     words = [w for w in dict.fromkeys(w.strip() for w in words) if w]
     return ("Joel, " + ", ".join(words) + ".")[:600] if words else ""
 
@@ -2033,8 +2034,8 @@ def offline_backup():
         chat = [m for m in models if "embed" not in m.lower()]
         if chat:
             return LMSTUDIO_URL + "/chat/completions", chat[0]
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('joel.offline_backup', _err)
     return None
 
 
@@ -3235,8 +3236,8 @@ class Joel:
             self.emit("sys", f"Start-up failed: {type(error).__name__}: {error} (details in joel.log)")
             try:
                 self.speak("Something went wrong while I was starting up. The details are in my log file.")
-            except Exception:
-                pass
+            except Exception as _err:
+                errlog.note('joel.Joel.run', _err)
             return
         skills.set_speaker(self.speak)
         self.ears.on_audio = self._start_speaker_check
@@ -3607,8 +3608,8 @@ def watch_supervisor(close_ui):
                 print("[supervisor] " + ("quit" if code == 0 else "restart") + " requested")
                 try:
                     close_ui()
-                except Exception:
-                    pass
+                except Exception as _err:
+                    errlog.note('joel.watch_supervisor', _err)
                 sys.stdout.flush()
                 os._exit(code)
 
@@ -3617,8 +3618,8 @@ def restart_joel():
     """Restart (e.g. after first-run setup). Under the supervisor that's instant; otherwise ask the user."""
     try:
         sys.stdout.flush()
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('joel.restart_joel', _err)
     if SUPERVISED:
         os._exit(RESTART_CODE)
     show_message("JOEL", "Settings saved. Please start JOEL again.")

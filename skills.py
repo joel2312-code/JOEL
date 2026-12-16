@@ -19,6 +19,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+import errlog
 import config
 
 TURN = 0  # counts the user's requests (lets send_email tell a fresh "yes" from the same request)
@@ -704,8 +705,8 @@ def run(name, arguments):
     if on_tool:
         try:
             on_tool(name)
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('skills.run', _err)
     try:
         return str(function(**(arguments or {})))
     except Exception as error:

@@ -12,6 +12,7 @@ run_joel.bat / run_joel.command / the JOEL app all start JOEL through this file.
 """
 
 import os
+import errlog
 import platform
 import subprocess
 import sys
@@ -48,8 +49,8 @@ def message(title, text):
         elif SYSTEM == "Darwin":
             import macos
             macos.dialog(title, text)
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('supervisor.message', _err)
 
 
 def open_path(path):
@@ -117,8 +118,8 @@ class Supervisor:
         if self.icon is not None:
             try:
                 self.icon.stop()
-            except Exception:
-                pass
+            except Exception as _err:
+                errlog.note('supervisor.Supervisor.loop', _err)
 
     def _housekeeping(self):
         while not self.quitting:

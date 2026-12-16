@@ -12,6 +12,7 @@ Every function here is safe to import on other systems; it just won't be called 
 """
 
 import ctypes
+import errlog
 import ctypes.util
 import os
 import platform
@@ -47,8 +48,8 @@ def fix_certificates():
     try:
         import certifi
         os.environ["SSL_CERT_FILE"] = certifi.where()
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('macos.fix_certificates', _err)
 
 
 # =============================================================================== APPLESCRIPT
@@ -141,8 +142,8 @@ def type_text(text):
     finally:
         try:
             clipboard_set(previous)
-        except Exception:
-            pass
+        except Exception as _err:
+            errlog.note('macos.type_text', _err)
 
 
 # =============================================================================== CLIPBOARD
@@ -197,8 +198,8 @@ def _apps_front_to_back():
                 apps.append((int(pid.group(1)), name.group(1)))
         if apps:
             return apps
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('macos._apps_front_to_back', _err)
     # Fallback: System Events (frontmost first, the rest in no particular order).
     out = _system_events(
         'set out to ""\n'
@@ -326,8 +327,8 @@ def focus_user_app():
             handle, _ = user_window()
             if handle:
                 focus(handle)
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('macos.focus_user_app', _err)
 
 
 def front_browser():
@@ -473,8 +474,8 @@ def screenshot_folder():
                                   capture_output=True, text=True, timeout=5).stdout.strip()
         if location and Path(os.path.expanduser(location)).is_dir():
             return Path(os.path.expanduser(location))
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('macos.screenshot_folder', _err)
     return Path.home() / "Desktop"
 
 
@@ -687,13 +688,13 @@ def notify(title, text):
     """A macOS notification banner."""
     try:
         osa(f"display notification {quote(text)} with title {quote(title)}", timeout=5)
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('macos.notify', _err)
 
 
 def dialog(title, text):
     try:
         osa(f"display dialog {quote(text)} with title {quote(title)} buttons {{\"OK\"}} default button 1",
             timeout=600)
-    except Exception:
-        pass
+    except Exception as _err:
+        errlog.note('macos.dialog', _err)

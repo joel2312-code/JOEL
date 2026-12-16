@@ -10,9 +10,13 @@ Save the file and restart JOEL for changes to take effect.
 WAKE_ENGINE = "transcribe"
 WAKE_WORD_THRESHOLD = 0.5   # only used by the offline detector
 
+# The wake word: you say "Hey <this>" (or just "<this>"). Easiest to change in the HUD: Menu > Settings > Wake word.
+# Pick something with 2+ syllables that you don't say often in normal conversation.
+WAKE_WORD = "Joel"
+
 # Words that wake JOEL up ("Hey Joel" works because "hey" in front is ignored). Speech recognition sometimes
 # mishears "Joel", so near-misses are included. Add any it keeps hearing instead.
-WAKE_WORDS = ["joel", "jo el", "joelle", "joell", "jole", "jowell"]
+WAKE_WORDS = ["joel", "jo el", "joelle", "joell", "jole", "jowell"]  # only used while WAKE_WORD is "Joel"
 
 # How JOEL addresses you ("sir", "ma'am", "boss", your name...)
 USER_TITLE = "sir"   # or your name, e.g. "Alex" - he'll use it casually

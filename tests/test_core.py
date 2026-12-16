@@ -257,6 +257,22 @@ class SpeechCleanupTests(unittest.TestCase):
         self.assertEqual(audio.drop_echoed_hint("Gemini Spotify Obsidian Harald", hint, confident=True),
                          "Gemini Spotify Obsidian Harald")
 
+    def test_custom_wake_word(self):
+        with mock.patch.object(config, "WAKE_WORD", "Mister Joel", create=True):
+            self.assertEqual(audio.wake_words(), ["mister joel", "misterjoel"])
+            self.assertEqual(audio.clean_transcript("Mister Joel.", confident=False), "")
+        with mock.patch.object(config, "WAKE_WORD", "", create=True):
+            self.assertEqual(audio.wake_name(), "Joel")
+            self.assertEqual(audio.wake_words(), list(config.WAKE_WORDS))
+
+    def test_wake_word_setting_is_checked(self):
+        import prefs
+        field = next(f for f in prefs.FIELDS if f["key"] == "WAKE_WORD")
+        self.assertEqual(prefs._valid(field, "  Hey   Friday "), "Friday")
+        for bad in ("x", "R2D2", "a" * 40):
+            with self.assertRaises(ValueError):
+                prefs._valid(field, bad)
+
     def test_rms(self):
         import array
         self.assertEqual(audio.rms(b""), 0.0)

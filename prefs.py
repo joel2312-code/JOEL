@@ -6,6 +6,7 @@ defaults and a fresh download never loses your choices.
 """
 
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -14,6 +15,7 @@ FILE = BASE / "data" / "settings.json"
 _lock = threading.Lock()
 
 FIELDS = [
+    {"key": "WAKE_WORD", "label": "Wake word (you say \u201cHey \u2026\u201d)", "type": "word"},
     {"key": "USER_TITLE", "label": "What JOEL calls you", "type": "text"},
     {"key": "CITY", "label": "Your city (weather)", "type": "text"},
     {"key": "TEMPERATURE_UNIT", "label": "Temperature", "type": "choice", "options": ["C", "F"]},
@@ -67,6 +69,12 @@ def _valid(field, value):
             return None
         start, end = [int(v) % 24 for v in value]
         return [start, end]
+    if kind == "word":  # the wake word: letters, spaces, ' and - only, e.g. "Friday", "Computer", "Mister Joel"
+        word = re.sub(r"\s+", " ", str(value)).strip()
+        word = re.sub(r"^(hey|hi|ok|okay)\s+", "", word, flags=re.I).strip()  # "Hey Friday" -> "Friday"
+        if not (2 <= len(word) <= 30) or not re.fullmatch(r"[A-Za-z][A-Za-z' -]*", word):
+            raise ValueError(value)
+        return word
     return str(value).strip()[:200]
 
 

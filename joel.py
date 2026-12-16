@@ -818,6 +818,8 @@ class Joel:
             threading.Thread(target=lambda: self.emit("diagnostics", {
                 "checks": diagnostics.checks(self, key_pool=key_pool), "system": diagnostics.os_version()}),
                 daemon=True).start()
+        elif action == "setup_info":  # the setup guide opened from the Menu needs every provider, not just yours
+            self.emit("setup_info", setup_info())
         elif action == "diag_fix":
             import diagnostics
             if diagnostics.allow(str(text)) == "setup":

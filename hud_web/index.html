@@ -787,6 +787,7 @@ function handle(kind, v, history) {
     case "approvals": S.approvals = v || []; if (S.panel === "approvals") renderApprovals(); break;
     case "brain_tests": Object.assign(S.tests, v || {}); if (S.panel === "tests") renderTests(); if ($("brain-pop").classList.contains("open")) renderBrainMenu(); break;
     case "setup": S.setup = v; if (v) openPanel("setup"); break;
+    case "setup_info": S.setupInfo = v; if (S.panel === "setup") renderWizard(); break;
     case "setup_result": wizardResult(v || {}); break;
   }
 }
@@ -1759,7 +1760,7 @@ const PANELS = {
   approvals: ["APPROVALS LOG", () => { act("approvals"); renderApprovals(); }],
   tests: ["MODEL TESTS", () => renderTests()],
   sizes: ["SIZES", () => renderSizes()],
-  setup: ["SETUP GUIDE", () => { S.wiz = S.wiz || { step: 0, answers: {} }; renderWizard(); }],
+  setup: ["SETUP GUIDE", () => { S.wiz = S.wiz || { step: 0, answers: {} }; if (!S.setup) act("setup_info"); renderWizard(); }],
   memory: ["MEMORY VIEWER", () => { act("memview"); renderMemView(); }],
 };
 function openPanel(name) {
@@ -1884,7 +1885,7 @@ function renderSizes() {
 let WIZ_STEPS = ["welcome", "provider", "key", "test", "finish"];
 const FREE = { groq: "Free tier", gemini: "Free tier", nvidia: "Free credits", openrouter: "Some free models", cerebras: "Free tier", ollama: "Offline · free", lmstudio: "Offline · free" };
 function renderWizard() {
-  const w = S.wiz, body = $("panel-body"), info = S.setup || { providers: (S.info.brains || []).map(b => ({ id: b.id, label: b.label, needs_key: true })), values: {} };
+  const w = S.wiz, body = $("panel-body"), info = S.setup || S.setupInfo || { providers: (S.info.brains || []).map(b => ({ id: b.id, label: b.label, needs_key: true })), values: {} };
   WIZ_STEPS = info.system === "Darwin" ? ["welcome", "provider", "key", "test", "permissions", "finish"] : ["welcome", "provider", "key", "test", "finish"];
   w.step = Math.max(0, Math.min(w.step, WIZ_STEPS.length - 1));
   body.innerHTML = ""; $("panel-foot").innerHTML = "";

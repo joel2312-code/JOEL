@@ -143,6 +143,12 @@ class MacTests(unittest.TestCase):
                     with self.subTest(file=path.name, line=number):
                         self.assertTrue(stripped.startswith(known), f"line {number}: {line.strip()[:60]}")
 
+    def test_installers_ship_the_speech_detector_model(self):
+        """data/ is skipped when installing (it holds your settings), but data/models is part of JOEL."""
+        self.assertTrue((ROOT / "data" / "models" / "silero_vad_v6.onnx").exists())
+        self.assertIn('Source: "data\\models\\*"', (ROOT / "installer" / "JOEL.iss").read_text(encoding="utf-8"))
+        self.assertIn('data\\models', (ROOT / "Install JOEL.bat").read_text(encoding="utf-8"))
+
 
 class SafetyTests(unittest.TestCase):
     """Secrets are never stored or typed; risky actions need approval; injected links are stopped."""

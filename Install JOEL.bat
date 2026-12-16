@@ -50,6 +50,9 @@ if not exist "%SRC%\joel.py" goto downloadfail
 rem Copy over any older install, but never touch your settings, memory, keys or the Python environment.
 robocopy "%SRC%" "%HERE%." /E /XD venv data __pycache__ /XF .env /NFL /NDL /NJH /NJS /NP >>"%LOG%" 2>&1
 if errorlevel 8 goto downloadfail
+rem data\ is skipped above, but the speech detector's model inside it is part of JOEL.
+robocopy "%SRC%\data\models" "%HERE%data\models" /E /NFL /NDL /NJH /NJS /NP >>"%LOG%" 2>&1
+if errorlevel 8 goto downloadfail
 rmdir /s /q "%UNZ%" >nul 2>nul
 del /q "%ZIP%" >nul 2>nul
 echo         Saved to %HERE%

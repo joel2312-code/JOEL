@@ -49,6 +49,17 @@ The full list of things to say is in the **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Quick start
 
+**Windows, the easiest way:** download **`JOEL-Setup.exe`** from the
+[latest release](https://github.com/joel2312-code/JOEL/releases/latest) and double-click it. A normal setup wizard
+walks you through it (folder, Desktop shortcut, start at login, wake word), installs Python if needed, and offers
+to start JOEL at the end. Uninstall it from Windows Settings › Apps like any other program.
+
+**Windows, without the wizard:** download [`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat)
+and double-click it. That's all: it downloads JOEL into `%LOCALAPPDATA%\JOEL`, installs Python 3.12 if you don't have
+it (no admin rights needed), sets everything up and starts JOEL, whose setup guide asks for your API key. JOEL then
+puts shortcuts on your Desktop and in the Start menu. Run it again any time to update JOEL; your settings are kept.
+(If Windows says "Windows protected your PC", click **More info → Run anyway** — the file isn't code-signed.)
+
 **You'll need:** Python 3.10 or newer, a microphone, and an API key for at least one AI provider
 (a free [Groq key](https://console.groq.com/keys) is enough to start).
 
@@ -57,8 +68,8 @@ git clone https://github.com/joel2312-code/JOEL.git
 cd JOEL
 ```
 
-**Windows** — double-click `install_windows.bat`. It creates a virtual environment, installs everything, and asks
-for your API key. Then start JOEL with `run_joel.bat`. A JOEL icon appears in the system tray (Restart, Open log,
+**Windows** — double-click `Install JOEL.bat` in the JOEL folder. It installs Python if needed, creates a virtual
+environment, installs everything and starts JOEL. After that, start him from the Desktop/Start-menu shortcut or `run_joel.bat`. A JOEL icon appears in the system tray (Restart, Open log,
 Start at login, Quit); if he ever crashes he restarts by himself. No key yet? The HUD opens a 7-step setup guide.
 
 For web tasks in his own browser, double-click `scripts/install_browser.bat` (or `scripts/install_browser.command` on a Mac) once.
@@ -169,6 +180,8 @@ flowchart LR
 | `macos.py` | The macOS layer (AppleScript-based window, keyboard, media and system control) |
 | `companion.py` | Phone companion page — off until you click **Show QR** in the HUD; home network only (see [SECURITY.md](SECURITY.md)) |
 | `config.py` | All user settings |
+| `audio.py`, `brain.py`, `errlog.py` | Microphone and voice; AI providers, key rotation and brain classes; the log of ignored errors |
+| `installer/` | The Windows setup wizard (`JOEL.iss`); build it with `build_installer.bat` or by pushing a `v*` tag |
 | `tests/` | Offline repository-health tests |
 | `*.bat`, `*.sh`, `*.command` | Installers, launchers, and maintenance tools (Windows, macOS, Linux) |
 

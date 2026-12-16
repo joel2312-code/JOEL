@@ -387,9 +387,13 @@ TOOLS = [
           {"habit": {"type": "string"}, "day": {"type": "string", "enum": ["today", "yesterday"]}}, ["habit"]),
     _tool("habit_remove", "Stop tracking a habit altogether.", {"habit": {"type": "string"}}, ["habit"]),
     _tool("look_through_camera", "Take ONE photo with the webcam and look at it. Only when the user explicitly "
-          "asks you to use the camera or look at something they're showing you: 'what am I holding?', 'look at "
-          "this', 'what is this plant?', 'can you see this?'. Never use it on your own initiative.",
+          "asks you to use the camera or look at something they're showing you: 'open the camera', 'take a photo', "
+          "'what am I holding?', 'look at this', 'what is this plant?', 'can you see this?'. Never use it on your "
+          "own initiative, and never say the camera is open or that you can see something without calling it.",
           {"question": {"type": "string", "description": "What they want to know about the photo."}}),
+    _tool("set_camera_access", "Switch JOEL's camera permission on or off. Only when the user explicitly asks to "
+          "turn on / allow / enable (or turn off / disable) the camera.",
+          {"enabled": {"type": "boolean"}}, ["enabled"]),
     _tool("stopwatch", "Start, check or stop a stopwatch.",
           {"action": {"type": "string", "enum": ["start", "check", "stop"]}}, ["action"]),
     _tool("set_brightness", "Set the laptop screen brightness to a level, or change it up/down.",

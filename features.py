@@ -1152,8 +1152,8 @@ camera_capture = None
 def look_through_camera(question="What can you see?"):
     """One photo from the webcam, only when the user asks. Never saved, never continuous."""
     if not getattr(config, "CAMERA_ENABLED", False):
-        return ("My camera is switched off. You can turn it on under Menu > Settings > Camera - "
-                "I'll only ever take a single photo when you ask.")
+        return ("CAMERA IS SWITCHED OFF, so no photo was taken. Tell the user that plainly, and that they can say "
+                "'turn on the camera' or switch it on in Menu > Settings > Camera. Don't pretend you looked.")
     if not _vision_candidates():
         return "To see through the camera I need a Gemini, Groq or OpenAI key."
     if camera_capture is None:

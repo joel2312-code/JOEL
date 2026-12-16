@@ -6,7 +6,26 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- The HUD forgot its neural-panel options and panel sizes after every restart (it used a random local port);
+  it now uses a fixed port and also keeps them in data/settings.json.
+- A crash during start-up could hide the real error behind "cannot access local variable 'traceback'".
+
 ### Added
+- **First-run guide, shorter:** welcome → choose brain → paste key → try one real command (JOEL answers with
+  your key before anything is saved) → finish. Name, city and start-at-login are optional on the last page.
+- **Memory viewer** (Menu › Memory viewer): every saved fact grouped by topic, suggestions, past conversations
+  (delete one or clear all), habits, the settings JOEL follows and your routines, with search, edit and delete.
+- **Focus mode:** "Joel, focus mode for an hour" (or Menu › Focus mode). JOEL goes quiet, the HUD dims to a slow
+  pulse; timers, urgent reminders, a nearly flat battery and meetings about to start still get through,
+  everything else is read out when focus ends. Pomodoro sessions (start_focus) switch it on too.
+- **Habit streaks:** "Joel, I drank water today" logs a habit; HUD rings fill towards the next milestone
+  (3, 7, 14, 21, 30... days), streaks reset after a missed day, and JOEL celebrates milestones.
+- **Desk clock:** after a few idle minutes (Settings, 0 = off) the HUD becomes a big clock with weather, the
+  next reminder and habit rings. Any key, mouse move or "Hey Joel" brings the HUD back.
+- **Camera (opt-in, off by default):** "what am I holding?" takes ONE photo through the HUD window, shows it,
+  sends it to the vision model and discards it. Turn on in Settings.
+- Urgent reminders ("remind me urgently...") that break through focus mode.
 - **Customisable Neural Activity panel:** a ⚙ button on the panel opens its settings: layout (Ring, Orbit, Web, Stars),
   theme or spectrum colours, idle activity, spike speed, node size, and switches for labels, links, dust, trails
   and cascades. Nodes can be shown or hidden, and you can add your own nodes that light up when a tool whose name

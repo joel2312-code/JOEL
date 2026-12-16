@@ -161,6 +161,14 @@ STREAM_REPLIES = True
 # or pick one from the HUD's Menu button.
 THEME = "violet"
 
+# Desk clock: after this many idle minutes the HUD turns into a big clock with the weather, your next
+# reminder and habit streaks. Any key, click or "Hey Joel" brings the normal HUD back. 0 = off.
+DESK_CLOCK_MINUTES = 3
+
+# Camera: off by default. When True, JOEL can take ONE photo when you ask ("what am I holding?") and
+# describe it. He never watches or records, and the photo isn't saved. Turn on in Menu > Settings.
+CAMERA_ENABLED = False
+
 # Temperature in the HUD and weather answers: "C" (Celsius) or "F" (Fahrenheit).
 TEMPERATURE_UNIT = "C"
 

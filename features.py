@@ -96,22 +96,24 @@ def parse_when(when):
     return due.timestamp()
 
 
-def add_reminder(text, due, kind="reminder"):
+def add_reminder(text, due, kind="reminder", urgent=False):
     with _lock:
         items = _load("reminders.json", [])
         item = {"id": uuid.uuid4().hex[:8], "text": text.strip() or kind, "due": due, "kind": kind}
+        if urgent:
+            item["urgent"] = True  # gets through focus mode
         items.append(item)
         _save("reminders.json", items)
     return item
 
 
-def set_reminder(text, when):
+def set_reminder(text, when, urgent=False):
     try:
         due = parse_when(when)
     except ValueError as error:
         return str(error)
-    add_reminder(text, due)
-    return f"Reminder set {_spoken_time(due)}: {text}."
+    add_reminder(text, due, urgent=bool(urgent))
+    return f"{'Urgent reminder' if urgent else 'Reminder'} set {_spoken_time(due)}: {text}."
 
 
 def set_timer(minutes, label="timer"):
@@ -342,6 +344,8 @@ SOUNDS = {
     "error": [(330, 0.16), (247, 0.22)],
     "startup": [(220, 0.05), (330, 0.05), (440, 0.05), (587, 0.06), (880, 0.09), (0, 0.04), (1175, 0.22)],
     "notice": [(1047, 0.08), (1319, 0.12)],
+    "camera": [(2093, 0.025), (0, 0.04), (1568, 0.05)],                       # shutter click
+    "milestone": [(523, 0.09), (659, 0.09), (784, 0.09), (0, 0.03), (1047, 0.28)],  # habit streak fanfare
 }
 
 
@@ -366,6 +370,13 @@ def play_sound(name):
         return
     if name != "alert" and is_quiet_time():
         return  # quiet hours: only reminder/timer alerts make a sound
+    if name != "alert" and name != "camera":
+        try:
+            import lifestyle
+            if lifestyle.in_focus():
+                return  # focus mode: no chimes
+        except Exception:
+            pass
     path = DATA / "sounds" / f"{name}.wav"
     try:
         if not path.exists():
@@ -861,6 +872,11 @@ def start_focus(minutes=25, task=""):
         items = [r for r in _load("reminders.json", []) if r.get("kind") != "focus"]
         _save("reminders.json", items)
     add_reminder(label, time.time() + minutes * 60, kind="focus")
+    try:
+        import lifestyle
+        lifestyle.focus_on(minutes)  # quiet JOEL and a dimmed HUD for the session
+    except Exception as error:
+        print(f"[focus] {error}")
     if getattr(config, "FOCUS_SHOWS_DESKTOP", False) and SYSTEM == "Windows":
         from desktop import hotkey
         hotkey("win", "d")
@@ -870,7 +886,7 @@ def start_focus(minutes=25, task=""):
         except Exception:
             pass
     return f"Focus session started for {minutes:g} minutes" + (f" on {task}" if task else "") + \
-        ". I'll tell you when it's break time."
+        ". I'll stay quiet and tell you when it's break time."
 
 
 def stopwatch(action="start"):
@@ -1107,6 +1123,54 @@ def _vision_candidates():
     return found
 
 
+def _ask_vision(url, prompt):
+    """Send one image (a data: URL) and a prompt to the first vision model that answers. Text or None."""
+    messages = [{"role": "user", "content": [
+        {"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]}]
+    failed = set()  # (provider, key) pairs that are out of action: skip their other models
+    for label, base, key, model in _vision_candidates():
+        if (label, key) in failed:
+            continue
+        try:
+            answer = _openai_style_chat(base, key, model, messages)
+            if answer.strip():
+                return re.sub(r"\s+", " ", answer).strip()
+        except urllib.error.HTTPError as error:
+            print(f"[vision] {label} {model}: HTTP {error.code} {error.read()[:200]!r}")
+            if error.code in (401, 402, 403, 429):
+                failed.add((label, key))
+        except Exception as error:
+            print(f"[vision] {label} {model}: {error}")
+    return None
+
+
+# The HUD window takes the photo (it already has camera access through the browser); JOEL sets this at start.
+# camera_capture(timeout) -> "data:image/jpeg;base64,..." or raises RuntimeError with a reason.
+camera_capture = None
+
+
+def look_through_camera(question="What can you see?"):
+    """One photo from the webcam, only when the user asks. Never saved, never continuous."""
+    if not getattr(config, "CAMERA_ENABLED", False):
+        return ("My camera is switched off. You can turn it on under Menu > Settings > Camera - "
+                "I'll only ever take a single photo when you ask.")
+    if not _vision_candidates():
+        return "To see through the camera I need a Gemini, Groq or OpenAI key."
+    if camera_capture is None:
+        return "The camera works through my HUD window, and it isn't open right now."
+    try:
+        url = camera_capture(20)
+    except Exception as error:
+        return f"I couldn't take the photo: {error}"
+    play_sound("camera")
+    prompt = (f"The user took this photo with their webcam and asks: {question} "
+              "Identify what they're showing or holding as specifically as you can (brand, model, species, title "
+              "etc. when visible). Read any important text exactly. Answer in at most 4 sentences. If it's a "
+              "product, say what it's called so it can be searched for.")
+    answer = _ask_vision(url, prompt)
+    return ("From the photo: " + answer) if answer else "I took the photo but couldn't get it analysed just now."
+
+
 def look_at_screen(question="What's on the screen?", scope="window"):
     import base64
     candidates = _vision_candidates()
@@ -1196,6 +1260,39 @@ def clear_history():
         _history_cleared = True
     return f"Done. I've cleared our chat history ({count} conversations)." if count else \
         "Done. There was no chat history to clear."
+
+
+def conversation_items():
+    """Saved conversations, oldest first (for the Memory viewer)."""
+    try:
+        lines = (DATA / "conversations.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    items = []
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            item = None
+        items.append(item if isinstance(item, dict) else {"time": "", "user": "(damaged line)", "joel": ""})
+    return items
+
+
+def delete_conversation(index):
+    """Delete one saved exchange (by its position in conversation_items())."""
+    path = DATA / "conversations.jsonl"
+    with _lock:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return False
+        if not 0 <= index < len(lines):
+            return False
+        del lines[index]
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text("".join(l + "\n" for l in lines), encoding="utf-8")
+        os.replace(tmp, path)
+    return True
 
 
 def history_was_cleared():

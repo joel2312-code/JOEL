@@ -25,6 +25,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 PAGE = BASE / "hud_web" / "index.html"
+HUD_PORT = 47821  # fixed, so the HUD window's saved layout survives restarts
 PROFILE = BASE / "data" / "hud_browser"  # separate browser profile, so it never touches your normal browser
 SYSTEM = platform.system()
 NOTES_FILE = BASE / "notes.txt"   # the same file "Joel, take a note" writes to
@@ -103,6 +104,13 @@ class HUD:
         self.clients = []                 # one queue per open page (normally just one)
         self.clients_lock = threading.Lock()
         self.snapshot = {"log": []}       # latest state, so a reloaded page shows everything again
+        try:  # the HUD's own look (neural panel options, panel sizes), kept here so it survives anything
+            import features
+            saved_ui = features.load_setting("hud_ui")
+            if isinstance(saved_ui, dict):
+                self.snapshot["ui_prefs"] = saved_ui
+        except Exception as error:
+            print(f"[hud] couldn't load HUD layout: {error}")
         self.closing = threading.Event()
         self.last_client_seen = 0.0
         self.mini = False
@@ -198,7 +206,26 @@ class HUD:
                             hud.clients.remove(mine)
                     hud.last_client_seen = time.time()
 
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        class Server(ThreadingHTTPServer):
+            # On Windows SO_REUSEADDR would let two programs share the port, so it stays off there. Elsewhere
+            # it only lets JOEL rebind straight after a restart (old connections still closing).
+            allow_reuse_address = os.name != "nt"
+            allow_reuse_port = False
+
+        # A fixed port keeps the page's address the same every launch, so the HUD window keeps what it
+        # stores itself. (Those settings are also kept in data/settings.json, so a fallback port loses nothing.)
+        server = None
+        for attempt, port in enumerate([HUD_PORT] * 6 + [0]):
+            try:
+                server = Server(("127.0.0.1", port), Handler)
+                break
+            except OSError as error:
+                if port == 0:
+                    raise
+                if attempt == 5:
+                    print(f"[hud] port {port} unavailable ({error}); using a random one")
+                else:
+                    time.sleep(0.5)  # a restarting JOEL may still be letting go of it
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
         return server
@@ -208,7 +235,41 @@ class HUD:
         return f"http://127.0.0.1:{self.server.server_address[1]}/?t={self.token}"
 
     # ------------------------------------------------------------------------- page -> JOEL
+    def take_photo(self, timeout=20):
+        """Ask the HUD page for ONE webcam photo. Returns a data: URL; raises RuntimeError if it can't."""
+        with self.clients_lock:
+            if not self.clients:
+                raise RuntimeError("the HUD window isn't open")
+        request_id = secrets.token_hex(6)
+        waiter = {"event": threading.Event(), "result": None}
+        self.photo_waiters = getattr(self, "photo_waiters", {})
+        self.photo_waiters[request_id] = waiter
+        try:
+            self._broadcast([["camera", {"id": request_id}]])
+            if not waiter["event"].wait(timeout):
+                raise RuntimeError("the camera didn't answer in time")
+            result = waiter["result"] or {}
+        finally:
+            self.photo_waiters.pop(request_id, None)
+        image = str(result.get("image") or "")
+        if not image.startswith("data:image/"):
+            raise RuntimeError(str(result.get("error") or "no photo came back"))
+        return image
+
     def _action(self, action, data):
+        if action == "ui_prefs":  # neural panel options and panel sizes, saved with JOEL's settings
+            value = {k: data.get(k) for k in ("neural", "layout") if isinstance(data.get(k), dict)}
+            if value and len(json.dumps(value)) < 200_000:
+                import features
+                features.save_setting("hud_ui", value)
+                self.snapshot["ui_prefs"] = value
+            return
+        if action == "photo":  # the page's answer to take_photo()
+            waiter = getattr(self, "photo_waiters", {}).get(str(data.get("id", "")))
+            if waiter:
+                waiter["result"] = data
+                waiter["event"].set()
+            return
         text = str(data.get("text", "")).strip()
         if action == "brain" and text and getattr(self, "on_brain", None):
             threading.Thread(target=self.on_brain, args=(text,), daemon=True).start()  # it tests first
@@ -262,7 +323,7 @@ class HUD:
     def _snapshot_batch(self):
         s = self.snapshot
         batch = [["reset", None], ["mini", self.mini]]
-        for kind in ("theme", "info", "reminders", "news", "stats", "notes", "memory", "setup"):
+        for kind in ("ui_prefs", "theme", "info", "reminders", "news", "stats", "notes", "memory", "habits", "setup"):
             if kind in s:
                 batch.append([kind, s[kind]])
         batch += [[kind, text, True] for kind, text in s["log"]]  # True = history, don't animate
@@ -278,7 +339,7 @@ class HUD:
             s["log"] = []
         elif kind == "info" and isinstance(value, dict):
             s.setdefault("info", {}).update(value)
-        elif kind in ("state", "theme", "reminders", "news", "stats", "notes", "memory", "setup"):
+        elif kind in ("state", "theme", "reminders", "news", "stats", "notes", "memory", "habits", "setup"):
             s[kind] = value
 
     def _broadcast(self, batch):

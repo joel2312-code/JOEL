@@ -60,6 +60,8 @@ Name: "webbrowser"; Description: "Install JOEL's own &web browser for web tasks 
 ; JOEL's files. Your data (settings, memories), keys and the Python environment are never part of the
 ; installer, so updating never overwrites them.
 Source: "*"; DestDir: "{app}"; Excludes: "\venv,\data,\.env,\.git,\.github,__pycache__,\_backup*,\dist,\installer,\tests,*.log,*.bak,*.pid,*.command,*.sh"; Flags: recursesubdirs createallsubdirs ignoreversion
+; The speech detector's model lives in data\models (data itself is excluded above).
+Source: "data\models\*"; DestDir: "{app}\data\models"; Flags: ignoreversion
 Source: "installer\joel.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]

@@ -38,6 +38,19 @@ if WINDOWLESS:
     LOG_FILE = BASE / "joel.log"
     mode = "w" if LOG_FILE.exists() and LOG_FILE.stat().st_size > 1_000_000 else "a"
     sys.stdout = sys.stderr = open(LOG_FILE, mode, encoding="utf-8", buffering=1)
+    if platform.system() == "Windows":
+        # Started with pythonw there are no console handles, and starting a helper program (such as the FLAC
+        # encoder Google speech recognition runs) fails with "WinError 50". Give Windows valid ones to hand on.
+        try:
+            import ctypes
+            import msvcrt
+            _NULL_HANDLES = open(os.devnull, "r+b")  # kept open for as long as JOEL runs
+            for std in (-10, -11, -12):  # STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE
+                current = ctypes.windll.kernel32.GetStdHandle(std)
+                if not current or current == ctypes.c_void_p(-1).value:
+                    ctypes.windll.kernel32.SetStdHandle(std, msvcrt.get_osfhandle(_NULL_HANDLES.fileno()))
+        except Exception as _err:
+            print(f"[start-up] Couldn't set console handles: {_err}")
     print(f"\n===== JOEL started {__import__('datetime').datetime.now():%Y-%m-%d %H:%M} =====")
 
 

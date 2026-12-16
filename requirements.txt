@@ -15,7 +15,7 @@ certifi
 qrcode
 pystray
 Pillow
-tokenizers
+tokenizers<1  # 1.0 changed its API (no encode/enable_truncation); memory.py uses 0.x
 openpyxl
 python-docx
 uiautomation; sys_platform == "win32"

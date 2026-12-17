@@ -426,7 +426,8 @@ class CompanionTests(unittest.TestCase):
         import threading
         import urllib.request
         joel = mock.Mock(state="listening", recent=[], last_info={}, phone_version=5,
-                         phone_changed=threading.Condition(), mic_off=False, voice=None)
+                         phone_changed=threading.Condition(), mic_off=False, voice=None, phone_notes=[])
+        joel.brain_info.return_value = {"brain": "Gemini", "brains": [], "brain_id": "gemini"}
         with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"), \
                 mock.patch("features.upcoming", return_value=[]), mock.patch("lifestyle.habits_overview", return_value=[]), \
                 mock.patch("lifestyle.focus_status", return_value={}), redirect_stdout(io.StringIO()):
@@ -443,6 +444,18 @@ class CompanionTests(unittest.TestCase):
                 data = json.loads(response.read())
         self.assertEqual((data["state"], data["version"]), ("thinking", 6))
         self.assertLess(time.time() - started, 5, "answered when JOEL changed, not after the full wait")
+
+    def test_phone_can_switch_brain_only_to_saved_ones(self):
+        joel = mock.Mock()
+        joel.brain_info.return_value = {"brains": [{"id": "gemini"}, {"id": "groq"}]}
+        with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"), redirect_stdout(io.StringIO()):
+            self.companion.start(joel)
+        handler_action = self.companion._last_action
+        handler_action("brain", "groq")
+        joel.switch_after_test.assert_called_once_with("groq")
+        handler_action("brain", "openai")   # no key saved for it: ignored
+        handler_action("brain", "auto")
+        self.assertEqual([c.args[0] for c in joel.switch_after_test.call_args_list], ["groq", "auto"])
 
     def test_this_network(self):
         self.assertEqual(self.companion.this_network("192.168.1.37"), "192.168.1.0/24")

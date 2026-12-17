@@ -380,6 +380,7 @@ class Joel:
         self.recent = deque(maxlen=60)  # (who, text) for the phone companion page
         self.last_info = {}             # latest HUD info (weather, city...) for the phone companion
         self.companion_url = None
+        self.phone_notes = deque(maxlen=5)          # recent system messages ("Switched to Gemini") for the phone app
         self.phone_version = 0                      # goes up whenever something the phone app shows changes,
         self.phone_changed = threading.Condition()  # so the app hears about it at once (companion.py)
         self.translation = None
@@ -406,7 +407,9 @@ class Joel:
             self.recent.append((kind, str(value)))
         if kind == "info" and isinstance(value, dict):
             self.last_info.update(value)
-        if kind in ("state", "you", "joel", "info"):
+        if kind == "sys":
+            self.phone_notes.append((time.time(), str(value)))
+        if kind in ("state", "you", "joel", "info", "sys"):
             with self.phone_changed:
                 self.phone_version += 1
                 self.phone_changed.notify_all()

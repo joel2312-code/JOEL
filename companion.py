@@ -2,7 +2,7 @@
 Phone companion: a web app on your home Wi-Fi so you can use JOEL from your phone - chat, today's weather and
 reminders, focus mode, habit streaks and a remote for media and the laptop. The page itself is companion.html.
 
-Off until you click "Show QR" in the HUD. Every request needs the secret key in the address (scan the QR
+Off until you click "Show QR" in the HUD (or on by itself at home, see below). Every request needs the secret key in the address (scan the QR
 code to pair), only devices on your own network are answered, and after 5 wrong keys a device is locked
 out for 15 minutes (30 wrong keys from anywhere close the companion until JOEL restarts). Anything risky a
 phone asks for still needs your approval on the computer.
@@ -42,7 +42,7 @@ PRESET_COLOURS = {"violet": "#9b8aff", "arc": "#38c6ff", "iron": "#ff5a45", "fro
 VOICE_TEXT_LIMIT = 1500
 WAIT_SECONDS = 20         # the phone app keeps one request open this long, answered the moment anything changes   # longest reply the phone app can ask to hear in JOEL's voice at once
 # Buttons on the phone that don't go through the AI (all harmless; anything risky still asks on the laptop).
-ACTIONS = {"talk", "stop", "mini", "desk", "focus", "mic", "voice", "camera", "habit_check", "cancel_reminder"}
+ACTIONS = {"talk", "stop", "mini", "desk", "focus", "mic", "voice", "camera", "habit_check", "cancel_reminder", "brain"}
 
 
 def local_ip():
@@ -56,6 +56,7 @@ def local_ip():
 
 _running = {"server": None, "url": None, "last_used": 0.0, "note": "", "stay_on": False, "network": None}
 _running_lock = threading.Lock()
+_last_action = None
 
 
 def this_network(ip=None):
@@ -335,6 +336,12 @@ def _serve(joel, code):
             except Exception:
                 stats_box["data"] = {}
         info = dict(getattr(joel, "last_info", {}) or {})
+        brain = {}
+        try:  # which AI JOEL is using, and the ones the phone may switch to (providers with a saved key)
+            full = joel.brain_info() if hasattr(joel, "brain_info") else {}
+            brain = {k: full.get(k) for k in ("brain", "brains", "brain_id", "brain_pinned")}
+        except Exception as error:
+            errlog.note("companion.brain", error)
         theme = str(features.load_setting("theme", getattr(config, "THEME", "violet")))
         return {"version": getattr(joel, "phone_version", 0), "state": joel.state, "lines": list(joel.recent)[-40:],
                 "reminders": features.upcoming()[:8], "habits": lifestyle.habits_overview(),
@@ -343,7 +350,8 @@ def _serve(joel, code):
                          "mic": not getattr(joel, "mic_off", False),
                          "voice": not getattr(getattr(joel, "voice", None), "muted", False),
                          "camera": bool(getattr(config, "CAMERA_ENABLED", False))},
-                "accent": PRESET_COLOURS.get(theme, theme)}
+                "accent": PRESET_COLOURS.get(theme, theme), "brain": brain,
+                "notes": [[round(t, 1), text] for t, text in list(getattr(joel, "phone_notes", []))[-5:]]}
 
     def action(name, value):
         try:
@@ -363,8 +371,16 @@ def _serve(joel, code):
                 joel.hud_action(name, {"text": value})
             elif name == "habit_check":
                 joel.hud_action("habit_check", {"text": str(value or "")[:80]})
+            elif name == "brain":  # only a provider JOEL already has a key for; tested before switching
+                wanted = str(value or "")
+                allowed = {b.get("id") for b in (joel.brain_info().get("brains") or [])} | {"auto"}
+                if wanted in allowed:
+                    joel.switch_after_test(wanted)
         except Exception as error:
             print(f"[companion] {name}: {error}")
+
+    global _last_action
+    _last_action = action   # for the tests
 
     class Server(ThreadingHTTPServer):
         allow_reuse_address = True  # so it can start again straight after switching off

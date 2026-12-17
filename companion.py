@@ -13,6 +13,11 @@ risk small:
 - the key changes every COMPANION_KEY_DAYS days (re-scan the QR code), and
 - the key changes as soon as you show the QR code on a different network than the one you paired on, so a key
   seen on someone else's Wi-Fi never works at home - and the HUD warns you that you're not on your usual network.
+
+At home it can stay on by itself (COMPANION_AUTOSTART in config.py): when JOEL starts on the network your phone was
+paired on, phone access turns on without Show QR and doesn't switch off when idle, so the JOEL phone app just
+connects. If the computer then leaves that network, phone access switches off. On any other network nothing
+starts on its own.
 """
 
 import json
@@ -27,12 +32,15 @@ from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 
 import config
+import errlog
 import features
 
 PAGE_FILE = Path(__file__).resolve().parent / "companion.html"   # the phone page (edit it like any web page)
 ICON_FILE = Path(__file__).resolve().parent / "data" / "joel.png"
 PRESET_COLOURS = {"violet": "#9b8aff", "arc": "#38c6ff", "iron": "#ff5a45", "frost": "#cfe9ff", "matrix": "#2bff88",
                   "stealth": "#a48bff"}
+VOICE_TEXT_LIMIT = 1500
+WAIT_SECONDS = 20         # the phone app keeps one request open this long, answered the moment anything changes   # longest reply the phone app can ask to hear in JOEL's voice at once
 # Buttons on the phone that don't go through the AI (all harmless; anything risky still asks on the laptop).
 ACTIONS = {"talk", "stop", "mini", "desk", "focus", "mic", "voice", "camera", "habit_check", "cancel_reminder"}
 
@@ -46,7 +54,7 @@ def local_ip():
         return "127.0.0.1"
 
 
-_running = {"server": None, "url": None, "last_used": 0.0, "note": ""}
+_running = {"server": None, "url": None, "last_used": 0.0, "note": "", "stay_on": False, "network": None}
 _running_lock = threading.Lock()
 
 
@@ -109,8 +117,15 @@ def stop(reason=""):
 
 
 def _watch_idle(server):
-    """Switch the companion off when no phone has used it for COMPANION_IDLE_MINUTES."""
+    """Switch the companion off when no phone has used it for COMPANION_IDLE_MINUTES - or, when it was started
+    automatically at home, when the computer leaves the home network."""
     while _running["server"] is server:
+        if _running["stay_on"]:
+            if this_network() != _running["network"]:
+                stop("this computer left the network your phone was paired on")
+                return
+            time.sleep(30)
+            continue
         minutes = float(getattr(config, "COMPANION_IDLE_MINUTES", 60) or 0)
         if minutes and time.time() - _running["last_used"] > minutes * 60:
             stop(f"no phone used it for {minutes:g} minutes (click Show QR in the HUD to turn it back on)")
@@ -118,16 +133,18 @@ def _watch_idle(server):
         time.sleep(30)
 
 
-def start(joel):
-    """Start the phone companion (or keep the running one) and return its address for the QR code."""
+def start(joel, stay_on=False):
+    """Start the phone companion (or keep the running one) and return its address for the QR code.
+    stay_on: started automatically at home - keep running while the computer stays on this network."""
     with _running_lock:
         if _running["server"] is not None:
             _running["last_used"] = time.time()
             return _running["url"]
         ip = local_ip()
-        code, _running["note"] = pairing_code(this_network(ip))
+        network = this_network(ip)
+        code, _running["note"] = pairing_code(network)
         server = _serve(joel, code)
-        _running.update(server=server, last_used=time.time(),
+        _running.update(server=server, last_used=time.time(), stay_on=bool(stay_on and network), network=network,
                         url=f"http://{ip}:{server.server_address[1]}/?code={code}")
     threading.Thread(target=_watch_idle, args=(server,), daemon=True).start()
     print(f"[companion] Phone access is on at http://{ip}:{server.server_address[1]} "
@@ -135,6 +152,39 @@ def start(joel):
     if _running["note"]:
         print(f"[companion] {_running['note']}")
     return _running["url"]
+
+
+def voice_audio(text):
+    """JOEL's own neural voice (config.NEURAL_VOICE, e.g. British male Ryan) as MP3 bytes, for the phone app to
+    play, so the phone sounds like JOEL on the computer. Needs edge-tts and the internet; raises otherwise."""
+    import asyncio
+    import edge_tts
+    voice = getattr(config, "NEURAL_VOICE", "en-GB-RyanNeural")
+    pitch = getattr(config, "NEURAL_PITCH", "+0Hz")
+    rate = getattr(config, "NEURAL_RATE", "+0%")
+
+    async def run():
+        audio = bytearray()
+        async for chunk in edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).stream():
+            if chunk.get("type") == "audio":
+                audio.extend(chunk["data"])
+        return bytes(audio)
+
+    data = asyncio.run(run())
+    if not data:
+        raise RuntimeError("no audio came back")
+    return data
+
+
+def autostart(joel):
+    """At start-up: turn phone access on by itself, but only on the network the phone was paired on (home), with
+    the key the phone already has. Returns the address, or None when it stays off (see COMPANION_AUTOSTART)."""
+    if not getattr(config, "COMPANION_AUTOSTART", True):
+        return None
+    paired_on = features.load_setting("companion_network")
+    if not (paired_on and features.load_setting("companion_code") and this_network() == paired_on):
+        return None
+    return start(joel, stay_on=True)
 
 
 def _serve(joel, code):
@@ -204,6 +254,11 @@ def _serve(joel, code):
                 return
             path = urlparse(self.path).path
             if path == "/api/state":
+                wait = parse_qs(urlparse(self.path).query).get("wait", [""])[0]
+                changed = getattr(joel, "phone_changed", None)
+                if wait and changed is not None:  # the app already has this version: answer when there's news
+                    with changed:
+                        changed.wait_for(lambda: str(getattr(joel, "phone_version", 0)) != wait, timeout=WAIT_SECONDS)
                 self._send(json.dumps(state(), default=str))
             elif path == "/api/log":  # older pages
                 self._send(json.dumps({"state": joel.state, "lines": list(joel.recent)[-30:]}))
@@ -218,7 +273,7 @@ def _serve(joel, code):
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if not self._authorised() or path not in ("/api/command", "/api/action"):
+            if not self._authorised() or path not in ("/api/command", "/api/action", "/api/voice"):
                 return
             try:
                 length = int(self.headers.get("Content-Length", 0))
@@ -233,6 +288,24 @@ def _serve(joel, code):
                 body = body if isinstance(body, dict) else {}
             except ValueError:
                 body = {}
+            if path == "/api/voice":  # the phone app wants a reply read in JOEL's voice
+                text = " ".join(str(body.get("text", "")).split())[:VOICE_TEXT_LIMIT]
+                if not text:
+                    self._deny(400, "No text.")
+                    return
+                try:
+                    audio = voice_audio(text)
+                except Exception as error:
+                    errlog.note("companion.voice", error)
+                    self._deny(503, "JOEL's voice isn't available right now.")
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/mpeg")
+                self.send_header("Content-Length", str(len(audio)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(audio)
+                return
             if path == "/api/action":
                 name = str(body.get("name", ""))
                 if name in ACTIONS:
@@ -263,7 +336,7 @@ def _serve(joel, code):
                 stats_box["data"] = {}
         info = dict(getattr(joel, "last_info", {}) or {})
         theme = str(features.load_setting("theme", getattr(config, "THEME", "violet")))
-        return {"state": joel.state, "lines": list(joel.recent)[-40:],
+        return {"version": getattr(joel, "phone_version", 0), "state": joel.state, "lines": list(joel.recent)[-40:],
                 "reminders": features.upcoming()[:8], "habits": lifestyle.habits_overview(),
                 "focus": lifestyle.focus_status(), "stats": stats_box["data"],
                 "info": {"weather": info.get("weather"), "city": info.get("city") or getattr(config, "CITY", ""),

@@ -18,6 +18,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Errors JOEL used to ignore silently are now written to joel.log (each one at most 3 times).
 
 ### Added
+- **Phone access stays on at home** (`COMPANION_AUTOSTART`, on by default): once a phone is paired, JOEL turns
+  phone access on by itself whenever he starts on that same network and keeps it on, so the JOEL phone app always
+  connects without clicking Show QR. If the computer leaves that network, phone access switches off. On any other
+  network nothing starts on its own.
 - **One-double-click Windows install:** `Install JOEL.bat`. On its own it downloads JOEL into
   `%LOCALAPPDATA%\JOEL`; inside the JOEL folder it installs in place. Installs Python 3.12 per-user if missing
   (winget, else python.org), sets up the venv, starts JOEL (setup guide asks for the key, shortcuts are created).

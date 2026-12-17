@@ -18,6 +18,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Errors JOEL used to ignore silently are now written to joel.log (each one at most 3 times).
 
 ### Added
+- **Phone app away from home** (`COMPANION_REMOTE`, on by default): with Tailscale (free, tailscale.com) on the
+  computer and the phone, the JOEL Android app reaches JOEL from any Wi-Fi or mobile data. Only devices in your own
+  Tailscale network are let in; JOEL is never opened to the internet.
 - **Phone access stays on at home** (`COMPANION_AUTOSTART`, on by default): once a phone is paired, JOEL turns
   phone access on by itself whenever he starts on that same network and keeps it on, so the JOEL phone app always
   connects without clicking Show QR. If the computer leaves that network, phone access switches off. On any other

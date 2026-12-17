@@ -12,6 +12,7 @@ import importlib
 import io
 import os
 import sys
+import time
 import unittest
 import urllib.error
 from contextlib import redirect_stdout
@@ -375,6 +376,73 @@ class CompanionTests(unittest.TestCase):
         newer, note = self.companion.pairing_code("192.168.1.0/24", now=1000 + 31 * 86400)
         self.assertNotEqual(code, newer)
         self.assertIn("30 days", note)
+
+    def test_autostart_only_on_the_paired_network(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertIsNone(self.companion.autostart(object()), "never paired: stays off")
+            self.settings.update(companion_code="abc", companion_network="192.168.1.0/24",
+                                 companion_code_made=time.time())
+            with mock.patch.object(self.companion, "this_network", return_value="10.0.0.0/24"):
+                self.assertIsNone(self.companion.autostart(object()), "another network: stays off")
+            with mock.patch.object(config, "COMPANION_AUTOSTART", False, create=True), \
+                    mock.patch.object(self.companion, "this_network", return_value="192.168.1.0/24"):
+                self.assertIsNone(self.companion.autostart(object()), "switched off in config")
+            with mock.patch.object(self.companion, "this_network", return_value="192.168.1.0/24"), \
+                    mock.patch.object(self.companion, "local_ip", return_value="192.168.1.5"):
+                url = self.companion.autostart(object())
+        self.assertTrue(url.endswith("?code=abc"), "home: starts with the key the phone already has")
+        self.assertTrue(self.companion._running["stay_on"])
+
+    def test_stays_on_at_home_but_stops_when_the_network_changes(self):
+        with redirect_stdout(io.StringIO()):
+            with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"):
+                self.companion.start(object(), stay_on=True)
+            server = self.companion._running["server"]
+            self.companion._running.update(stay_on=True, network="192.168.1.0/24", last_used=0)
+            with mock.patch.object(self.companion, "this_network", return_value="10.0.0.0/24"), \
+                    mock.patch.object(config, "COMPANION_IDLE_MINUTES", 1, create=True):
+                self.companion._watch_idle(server)
+        self.assertFalse(self.companion.running())
+
+    def test_phone_app_gets_joels_voice(self):
+        import urllib.request
+        with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"), \
+                mock.patch.object(self.companion, "voice_audio", return_value=b"ID3-mp3") as voice, \
+                redirect_stdout(io.StringIO()):
+            base, code = self.companion.start(object()).split("/?code=")
+            request = urllib.request.Request(f"{base}/api/voice?code={code}", data=b'{"text": "Hello,  sir."}',
+                                             method="POST")
+            with urllib.request.urlopen(request, timeout=5) as response:
+                self.assertEqual(response.headers["Content-Type"], "audio/mpeg")
+                self.assertEqual(response.read(), b"ID3-mp3")
+            voice.assert_called_once_with("Hello, sir.")
+            with self.assertRaises(urllib.error.HTTPError) as denied:
+                urllib.request.urlopen(urllib.request.Request(f"{base}/api/voice?code=wrong", data=b"{}",
+                                                              method="POST"), timeout=5)
+            self.assertEqual(denied.exception.code, 403)
+
+    def test_phone_app_hears_changes_at_once(self):
+        import json
+        import threading
+        import urllib.request
+        joel = mock.Mock(state="listening", recent=[], last_info={}, phone_version=5,
+                         phone_changed=threading.Condition(), mic_off=False, voice=None)
+        with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"), \
+                mock.patch("features.upcoming", return_value=[]), mock.patch("lifestyle.habits_overview", return_value=[]), \
+                mock.patch("lifestyle.focus_status", return_value={}), redirect_stdout(io.StringIO()):
+            base, code = self.companion.start(joel).split("/?code=")
+
+            def change_soon():
+                time.sleep(0.3)
+                with joel.phone_changed:
+                    joel.state, joel.phone_version = "thinking", 6
+                    joel.phone_changed.notify_all()
+            threading.Thread(target=change_soon).start()
+            started = time.time()
+            with urllib.request.urlopen(f"{base}/api/state?code={code}&wait=5", timeout=10) as response:
+                data = json.loads(response.read())
+        self.assertEqual((data["state"], data["version"]), ("thinking", 6))
+        self.assertLess(time.time() - started, 5, "answered when JOEL changed, not after the full wait")
 
     def test_this_network(self):
         self.assertEqual(self.companion.this_network("192.168.1.37"), "192.168.1.0/24")

@@ -380,6 +380,8 @@ class Joel:
         self.recent = deque(maxlen=60)  # (who, text) for the phone companion page
         self.last_info = {}             # latest HUD info (weather, city...) for the phone companion
         self.companion_url = None
+        self.phone_version = 0                      # goes up whenever something the phone app shows changes,
+        self.phone_changed = threading.Condition()  # so the app hears about it at once (companion.py)
         self.translation = None
         self.wake_event = threading.Event()  # set by the offline "Hey Joel" detector
         self.wake_listener = None
@@ -404,6 +406,10 @@ class Joel:
             self.recent.append((kind, str(value)))
         if kind == "info" and isinstance(value, dict):
             self.last_info.update(value)
+        if kind in ("state", "you", "joel", "info"):
+            with self.phone_changed:
+                self.phone_version += 1
+                self.phone_changed.notify_all()
         if self.ui is not None:
             self.ui.put((kind, value))
 
@@ -1073,6 +1079,14 @@ class Joel:
         self.companion_url = companion.start(self)
         return self.companion_url
 
+    def phone_autostart(self):
+        """At start-up on the home network, turn phone access on so the JOEL phone app just connects."""
+        try:
+            import companion
+            self.companion_url = companion.autostart(self) or self.companion_url
+        except Exception as _err:
+            errlog.note('joel.phone_autostart', _err)
+
     def hud_mode(self, mode):
         self.emit("mini", mode == "mini")
         return "Mini mode on - I'll stay small in the corner." if mode == "mini" else "Back to full size."
@@ -1604,7 +1618,9 @@ def main():
     if hud_class is None:
         threading.Thread(target=watch_supervisor, args=(lambda: None,), daemon=True).start()
         try:
-            Joel().run()
+            joel = Joel()
+            threading.Thread(target=joel.phone_autostart, daemon=True).start()
+            joel.run()
         except KeyboardInterrupt:
             print("\nJOEL stopped.")
         return
@@ -1623,6 +1639,7 @@ def main():
     features.camera_capture = getattr(hud, "take_photo", None)  # one photo on request (if switched on)
     threading.Thread(target=watch_supervisor, args=(lambda: hud.close(),), daemon=True).start()
     threading.Thread(target=joel.run, daemon=True).start()
+    threading.Thread(target=joel.phone_autostart, daemon=True).start()
     try:
         hud.run()
     except KeyboardInterrupt:

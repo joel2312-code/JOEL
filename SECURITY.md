@@ -23,6 +23,10 @@ HTTP, so to limit what someone on the same Wi-Fi could do with a key they see: t
 off after an hour with no phone using it, the key changes every 30 days, and showing the QR code on a different
 network from the one you paired on makes a new key (with a warning in the HUD). Use it only on networks you trust.
 
+Once a phone is paired, phone access also turns on by itself when JOEL starts on that same network
+(`COMPANION_AUTOSTART`) and stays on there; it switches off as soon as the computer leaves that network, and never
+starts by itself anywhere else. Set `COMPANION_AUTOSTART = False` in config.py to only ever turn it on with Show QR.
+
 ## Approvals and safety rules
 Risky actions (sending email or texts, deleting, power actions, risky buttons, new memories) show a native
 Allow / Don't Allow dialog that defaults to **Don't Allow**, and every answer is logged. JOEL never types or

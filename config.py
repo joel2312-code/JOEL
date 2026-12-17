@@ -176,6 +176,10 @@ CAMERA_ENABLED = False
 # Phone companion (Menu > Show QR). It switches itself off after this many minutes with no phone using it
 # (0 = never), and makes a new key every COMPANION_KEY_DAYS days (0 = keep the same key). The key also changes
 # when you show the QR code on a different network than the one your phone was paired on.
+# COMPANION_AUTOSTART: once a phone is paired, phone access turns on by itself whenever JOEL starts on that same
+# network (your home Wi-Fi) and stays on, so the JOEL phone app always connects. Anywhere else you still click
+# Show QR. False = only ever on when you click Show QR.
+COMPANION_AUTOSTART = True
 COMPANION_IDLE_MINUTES = 60
 COMPANION_KEY_DAYS = 30
 

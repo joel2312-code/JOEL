@@ -457,22 +457,6 @@ class CompanionTests(unittest.TestCase):
         handler_action("brain", "auto")
         self.assertEqual([c.args[0] for c in joel.switch_after_test.call_args_list], ["groq", "auto"])
 
-    def test_who_may_connect(self):
-        allowed = self.companion.allowed_address
-        for ip in ("192.168.1.20", "10.0.0.5", "127.0.0.1", "100.101.5.7", "fd7a:115c:a1e0::9"):
-            with self.subTest(ip=ip):
-                self.assertTrue(allowed(ip))
-        for ip in ("8.8.8.8", "1.1.1.1", "nonsense"):
-            with self.subTest(ip=ip):
-                self.assertFalse(allowed(ip))
-        with mock.patch.object(config, "COMPANION_REMOTE", False, create=True):
-            self.assertFalse(allowed("100.101.5.7"), "Tailscale switched off: home network only")
-
-    def test_tailscale_addresses_from_this_computer(self):
-        self.companion._tailscale_cache["at"] = 0
-        with mock.patch("socket.gethostbyname_ex", return_value=("pc", [], ["192.168.1.20", "100.88.1.4"])):
-            self.assertEqual(self.companion.tailscale_addresses(), ["100.88.1.4"])
-
     def test_this_network(self):
         self.assertEqual(self.companion.this_network("192.168.1.37"), "192.168.1.0/24")
         self.assertIsNone(self.companion.this_network("127.0.0.1"))

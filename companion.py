@@ -18,18 +18,12 @@ At home it can stay on by itself (COMPANION_AUTOSTART in config.py): when JOEL s
 paired on, phone access turns on without Show QR and doesn't switch off when idle, so the JOEL phone app just
 connects. If the computer then leaves that network, phone access switches off. On any other network nothing
 starts on its own.
-
-Away from home (COMPANION_REMOTE): with Tailscale (a free private network, tailscale.com) on this computer and the
-phone, the phone app reaches JOEL from any Wi-Fi or mobile data through Tailscale's encrypted connection. Only
-devices in your own Tailscale network can use those addresses; JOEL is never opened to the internet.
 """
 
 import json
 import secrets
 import socket
 import ipaddress
-import subprocess
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -58,48 +52,6 @@ def local_ip():
             return s.getsockname()[0]
     except OSError:
         return "127.0.0.1"
-
-
-# Tailscale's private addresses (the same for a device wherever it is): https://tailscale.com/kb/1015/100.x-addresses
-TAILNET = (ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
-_tailscale_cache = {"at": 0.0, "ips": []}
-
-
-def tailscale_addresses():
-    """This computer's Tailscale IPv4 addresses ([] when Tailscale isn't installed or is off). Checked once a minute."""
-    if time.time() - _tailscale_cache["at"] < 60:
-        return _tailscale_cache["ips"]
-    ips = []
-    try:
-        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
-            if ipaddress.ip_address(ip) in TAILNET[0]:
-                ips.append(ip)
-    except (OSError, ValueError):
-        pass
-    if not ips:  # some systems don't list it there: ask Tailscale itself
-        for exe in ("tailscale", r"C:\Program Files\Tailscale\tailscale.exe"):
-            try:
-                out = subprocess.run([exe, "ip", "--4"], capture_output=True, text=True, timeout=3,
-                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0)
-                ips = [line.strip() for line in out.stdout.splitlines()
-                       if line.strip() and ipaddress.ip_address(line.strip()) in TAILNET[0]]
-                if ips:
-                    break
-            except (OSError, ValueError, subprocess.SubprocessError):
-                continue
-    _tailscale_cache.update(at=time.time(), ips=ips)
-    return ips
-
-
-def allowed_address(ip):
-    """May a phone at this address use the companion? Home network, this computer, or your own Tailscale network."""
-    try:
-        address = ipaddress.ip_address(ip)
-    except ValueError:
-        return False
-    if address.is_private or address.is_loopback or address.is_link_local:
-        return True
-    return bool(getattr(config, "COMPANION_REMOTE", True)) and any(address in net for net in TAILNET)
 
 
 _running = {"server": None, "url": None, "last_used": 0.0, "note": "", "stay_on": False, "network": None}
@@ -252,12 +204,16 @@ def _serve(joel, code):
             return False
 
         def _local(self):
-            return allowed_address(self.client_address[0])
+            try:
+                address = ipaddress.ip_address(self.client_address[0])
+                return address.is_private or address.is_loopback or address.is_link_local
+            except ValueError:
+                return False
 
         def _authorised(self):
             ip = self.client_address[0]
             if not self._local():
-                return self._deny(403, "Only devices on your own network (or your own Tailscale network) can use JOEL.")
+                return self._deny(403, "Only devices on your own network can use JOEL.")
             if locked.get(ip, 0) > time.time() or total[0] >= 30:
                 return self._deny(429, "Too many wrong keys - try again later.")
             given = parse_qs(urlparse(self.path).query).get("code", [""])[0][:100]
@@ -395,9 +351,6 @@ def _serve(joel, code):
                          "voice": not getattr(getattr(joel, "voice", None), "muted", False),
                          "camera": bool(getattr(config, "CAMERA_ENABLED", False))},
                 "accent": PRESET_COLOURS.get(theme, theme), "brain": brain,
-                # where the phone app can reach JOEL when it's away from home (Tailscale), e.g. http://100.1.2.3:8765
-                "remote": [f"http://{ip}:{server.server_address[1]}" for ip in tailscale_addresses()]
-                if getattr(config, "COMPANION_REMOTE", True) else [],
                 "notes": [[round(t, 1), text] for t, text in list(getattr(joel, "phone_notes", []))[-5:]]}
 
     def action(name, value):

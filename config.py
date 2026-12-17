@@ -180,10 +180,6 @@ CAMERA_ENABLED = False
 # network (your home Wi-Fi) and stays on, so the JOEL phone app always connects. Anywhere else you still click
 # Show QR. False = only ever on when you click Show QR.
 COMPANION_AUTOSTART = True
-# COMPANION_REMOTE: also let the phone app reach JOEL away from home (another Wi-Fi, mobile data) through Tailscale,
-# a free private network (tailscale.com) - install it on this computer and the phone and sign in to the same account.
-# Only your own Tailscale devices can connect; JOEL is never opened to the internet. False = home network only.
-COMPANION_REMOTE = True
 COMPANION_IDLE_MINUTES = 60
 COMPANION_KEY_DAYS = 30
 

@@ -27,11 +27,6 @@ Once a phone is paired, phone access also turns on by itself when JOEL starts on
 (`COMPANION_AUTOSTART`) and stays on there; it switches off as soon as the computer leaves that network, and never
 starts by itself anywhere else. Set `COMPANION_AUTOSTART = False` in config.py to only ever turn it on with Show QR.
 
-Away from home, the phone can reach JOEL through Tailscale (`COMPANION_REMOTE`): besides your own network, the
-companion then also answers Tailscale addresses (100.64.0.0/10 and fd7a:115c:a1e0::/48), which only devices signed in
-to your own Tailscale network can use. Tailscale encrypts that connection, and the same key is still needed. Set
-`COMPANION_REMOTE = False` to keep the companion to your home network only.
-
 ## Approvals and safety rules
 Risky actions (sending email or texts, deleting, power actions, risky buttons, new memories) show a native
 Allow / Don't Allow dialog that defaults to **Don't Allow**, and every answer is logged. JOEL never types or

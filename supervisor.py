@@ -178,7 +178,8 @@ class Supervisor:
             import features
             png, _ = features.icon_files()
             image = Image.open(png)
-        except Exception:
+        except Exception as _err:
+            errlog.note('supervisor.Supervisor.run', _err)
             image = Image.new("RGBA", (64, 64), (155, 138, 255, 255))
         import startup
         item = pystray.MenuItem
@@ -222,7 +223,8 @@ def already_supervised():
         import ctypes
         globals()["_mutex"] = ctypes.windll.kernel32.CreateMutexW(None, False, "JOEL_supervisor")
         return ctypes.windll.kernel32.GetLastError() == 183
-    except Exception:
+    except Exception as _err:
+        errlog.note('supervisor.already_supervised', _err)
         return False
 
 

@@ -1,7 +1,11 @@
 """
-JOEL extras: reminders & timers that survive restarts, long-term memory, web answers,
-the morning briefing, screenshots, dictation, sounds and the desktop shortcut/icon.
+JOEL's core helpers, used all over the code: reminders & timers that survive restarts, long-term
+memory, web answers, the morning briefing, screenshots, dictation, sounds and the desktop shortcut/icon,
+plus the conversation history, token counts and saved settings.
 Everything is stored in the data folder next to this file.
+
+(Not to be confused with extras.py - the larger "do something for the user" actions - or skills.py,
+which lists every action the AI may call.)
 """
 
 import ctypes

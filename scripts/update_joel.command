@@ -6,6 +6,12 @@ if [ ! -x venv/bin/python ]; then
   read -r -p "Press Return to close. " _
   exit 1
 fi
+if ! ./venv/bin/python -c 'import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 14) else 1)' 2>/dev/null; then
+  echo "JOEL's Python environment uses a Python version he can't use (he needs 3.10 to 3.14)."
+  echo "Quit JOEL, then run install_mac.command again - it rebuilds it for you."
+  read -r -p "Press Return to close. " _
+  exit 1
+fi
 echo "Installing JOEL updates..."
 if ./venv/bin/python -m pip install -r requirements.txt; then
   chmod +x ./*.sh ./*.command ./scripts/*.sh ./scripts/*.command 2>/dev/null

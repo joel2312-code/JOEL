@@ -11,7 +11,7 @@ import re
 import shutil
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 BACKUPS = BASE / "data" / "office_backups"
 NETWORK_FORMULA = re.compile(r"(WEBSERVICE|FILTERXML|HYPERLINK|IMPORTXML|IMPORTDATA|IMPORTHTML|IMPORTRANGE|IMPORTFEED|"
                              r"RTD|DDE|CALL|REGISTER|EXEC|https?://|\\\\|\[[^\]]+\.(xls|csv)|file:|cmd\s*\|)", re.I)

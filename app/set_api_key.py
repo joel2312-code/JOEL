@@ -1,6 +1,6 @@
 """
 Choose which AI powers JOEL and save its API key.
-Run it with scripts/set_api_key.bat (Windows), scripts/set_api_key.command (Mac) or:  python set_api_key.py
+Run it with scripts/set_api_key.bat (Windows), scripts/set_api_key.command (Mac) or:  python app/set_api_key.py
 """
 
 import ast
@@ -10,7 +10,7 @@ import re
 import urllib.request
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 
 try:  # python.org Python on a Mac has no root certificates until this is set
     import os as _os
@@ -26,7 +26,7 @@ RUN_SCRIPT = {"Windows": "run_joel.bat", "Darwin": "the JOEL app or run_joel.com
 
 def load_providers():
     """Read the PROVIDERS table straight out of joel.py so the two never disagree."""
-    tree = ast.parse((BASE / "joel.py").read_text(encoding="utf-8"))
+    tree = ast.parse((BASE / "app" / "joel.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "PROVIDERS" for t in node.targets):
             providers = ast.literal_eval(node.value)

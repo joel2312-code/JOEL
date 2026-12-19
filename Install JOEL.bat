@@ -26,7 +26,10 @@ echo   until JOEL opens - just leave this window open.
 echo.
 
 rem ---------------------------------------------------------------- 1. JOEL's files
+rem (JOEL's code is in app\ - older versions kept joel.py in this folder)
+if exist "%~dp0app\joel.py" goto havehere
 if not exist "%~dp0joel.py" goto download
+:havehere
 set "HERE=%~dp0"
 goto havefiles
 
@@ -46,10 +49,13 @@ if errorlevel 1 powershell -NoProfile -ExecutionPolicy Bypass -Command "Expand-A
 set "SRC="
 for /d %%D in ("%UNZ%\*") do set "SRC=%%D"
 if not defined SRC goto downloadfail
-if not exist "%SRC%\joel.py" goto downloadfail
+if not exist "%SRC%\app\joel.py" if not exist "%SRC%\joel.py" goto downloadfail
 rem Copy over any older install, but never touch your settings, memory, keys or the Python environment.
 robocopy "%SRC%" "%HERE%." /E /XD venv data __pycache__ /XF .env /NFL /NDL /NJH /NJS /NP >>"%LOG%" 2>&1
 if errorlevel 8 goto downloadfail
+rem JOEL's code now lives in app\: remove the old copies of those same files from this folder
+rem (only names that exist in app\ - nothing else of yours is touched).
+if exist "%HERE%app\joel.py" for %%F in ("%HERE%app\*.py" "%HERE%app\*.html") do if exist "%HERE%%%~nxF" del /q "%HERE%%%~nxF"
 rem data\ is skipped above, but the speech detector's model inside it is part of JOEL.
 robocopy "%SRC%\data\models" "%HERE%data\models" /E /NFL /NDL /NJH /NJS /NP >>"%LOG%" 2>&1
 if errorlevel 8 goto downloadfail

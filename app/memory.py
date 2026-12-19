@@ -18,7 +18,7 @@ import re
 import threading
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 DATA = BASE / "data"
 FACTS = DATA / "memory.json"
 VECTORS = DATA / "memory_vectors.json"

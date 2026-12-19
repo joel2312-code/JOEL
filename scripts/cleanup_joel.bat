@@ -70,7 +70,7 @@ for /d /r "venv\Scripts" %%d in (__pycache__) do if exist "%%d" rmdir /s /q "%%d
 
 echo.
 echo  Checking JOEL still has everything it needs...
-"%PY%" -c "import numpy, onnxruntime, sounddevice, speech_recognition, edge_tts, pyttsx3, pypdf, icalendar, recurring_ical_events, huggingface_hub; onnxruntime.InferenceSession; numpy.zeros(3).sum(); import speech_detector, wakeword, voiceid; from huggingface_hub import hf_hub_download; hf_hub_download(voiceid.MODEL_REPO, voiceid.MODEL_FILE); import py_compile; [py_compile.compile(f, doraise=True) for f in ('joel.py','hud_web.py','skills.py','features.py','extras.py','desktop.py','config.py')]; print('  All good.')"
+"%PY%" -c "import sys; sys.path[:0] = ['app', '.']; import numpy, onnxruntime, sounddevice, speech_recognition, edge_tts, pyttsx3, pypdf, icalendar, recurring_ical_events, huggingface_hub; onnxruntime.InferenceSession; numpy.zeros(3).sum(); import speech_detector, wakeword, voiceid; from huggingface_hub import hf_hub_download; hf_hub_download(voiceid.MODEL_REPO, voiceid.MODEL_FILE); import py_compile; [py_compile.compile(f, doraise=True) for f in ('app/joel.py','app/hud_web.py','app/skills.py','app/features.py','app/extras.py','app/desktop.py','config.py')]; print('  All good.')"
 if errorlevel 1 goto repair
 
 call :size AFTER

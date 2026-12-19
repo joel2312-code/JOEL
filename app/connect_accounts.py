@@ -2,7 +2,7 @@
 import getpass
 from pathlib import Path
 
-ENV = Path(__file__).resolve().parent / ".env"
+ENV = Path(__file__).resolve().parent.parent / ".env"
 
 try:  # python.org Python on a Mac has no root certificates until this is set
     import os as _os

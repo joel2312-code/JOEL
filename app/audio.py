@@ -27,7 +27,7 @@ import errlog
 import features
 import macos
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 SYSTEM = platform.system()
 
 from brain import groq_models, pick_speech_model

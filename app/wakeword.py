@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-DATA = Path(__file__).resolve().parent / "data" / "wakeword"
+DATA = Path(__file__).resolve().parent.parent / "data" / "wakeword"
 RELEASE = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
 FILES = {"mel": "melspectrogram.onnx", "embed": "embedding_model.onnx", "wake": "wake_model.onnx"}
 # Where each file comes from on GitHub. The wake model's name is fixed by openWakeWord and can't be changed.

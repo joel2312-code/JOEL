@@ -8,17 +8,21 @@ JOEL's supervisor: starts JOEL, keeps him running, and puts an icon in the Windo
   * The icon menu: Restart, Open log, Open JOEL's folder, Start at login, Quit.
 
 run_joel.bat / run_joel.command / the JOEL app all start JOEL through this file.
-(scripts/run_joel_debug.bat still starts joel.py directly, with its log on screen.)
+(scripts/run_joel_debug.bat still starts app/joel.py directly, with its log on screen.)
 """
 
 import os
-import errlog
+import sys
+from pathlib import Path
+
+# JOEL's code is in the app/ folder (config.py stays here). It goes first so a stray old copy of a code file
+# left in this folder is never loaded instead of the real one.
+sys.path.insert(0, str(Path(__file__).resolve().parent / "app"))
+import errlog  # noqa: E402
 import platform
 import subprocess
-import sys
 import threading
 import time
-from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
@@ -91,7 +95,7 @@ class Supervisor:
             kwargs.update(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if SYSTEM == "Windows":
             kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
-        self.child = subprocess.Popen([self._python(), str(BASE / "joel.py")], cwd=BASE, env=env, **kwargs)
+        self.child = subprocess.Popen([self._python(), str(BASE / "app" / "joel.py")], cwd=BASE, env=env, **kwargs)
         log(f"Started JOEL (pid {self.child.pid}).")
 
     def loop(self):

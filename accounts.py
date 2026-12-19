@@ -54,7 +54,8 @@ def _imap():
 def _decode(value):
     try:
         return str(make_header(decode_header(value or "")))
-    except Exception:
+    except Exception as _err:
+        errlog.note('accounts._decode', _err)
         return value or ""
 
 
@@ -86,7 +87,8 @@ def _text_of(message, limit=3000):
 def _when(date_header):
     try:
         sent = email.utils.parsedate_to_datetime(date_header).astimezone()
-    except Exception:
+    except Exception as _err:
+        errlog.note('accounts._when', _err)
         return ""
     today = datetime.date.today()
     clock = sent.strftime("%I:%M %p").lstrip("0")

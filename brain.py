@@ -173,7 +173,8 @@ def local_running(name):
             with urllib.request.urlopen("http://localhost:1234/v1/models", timeout=1) as response:
                 ok = any("embed" not in str(m.get("id", "")).lower()
                          for m in json.loads(response.read()).get("data", []))
-    except Exception:
+    except Exception as _err:
+        errlog.note('brain.local_running', _err)
         ok = False
     was = checked[1] if checked else None
     _local_checked[name] = (time.time(), ok)
@@ -195,7 +196,8 @@ def _load_key_status():
     try:
         status = json.loads(KEY_STATUS_FILE.read_text(encoding="utf-8"))
         return {k: v for k, v in status.items() if isinstance(v, (int, float)) and v > time.time()}
-    except Exception:
+    except Exception as _err:
+        errlog.note('brain._load_key_status', _err)
         return {}
 
 
@@ -1078,7 +1080,8 @@ def ollama_available():
         with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=1.5) as response:
             models = [m.get("name", "") for m in json.loads(response.read()).get("models", [])]
         ok = any(m.split(":")[0] == config.OLLAMA_MODEL.split(":")[0] for m in models)
-    except Exception:
+    except Exception as _err:
+        errlog.note('brain.ollama_available', _err)
         ok = False
     _ollama_checked.update(time=time.time(), ok=ok)
     return ok

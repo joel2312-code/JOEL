@@ -79,7 +79,8 @@ def already_running():
     if platform.system() != "Windows":
         try:
             return macos.already_running(BASE / "data" / "joel.lock")
-        except Exception:
+        except Exception as _err:
+            errlog.note('joel.already_running', _err)
             return False
     import ctypes
     global _instance_mutex
@@ -232,132 +233,174 @@ CLEAR_HISTORY = re.compile(r"\b(clear|delete|wipe|erase|forget|remove)\b.*\b(his
 NOT_CHAT_HISTORY = re.compile(r"\b(browser|browsing|chrome|edge|youtube|google|search history|download|clipboard)\b", re.I)
 
 
-def quick_command(command):
-    """Handle everyday commands instantly without asking the AI. Returns a reply, or None."""
-    import desktop
+NO_MATCH = object()  # a quick-command helper returns this when the phrase isn't one of its commands
+
+
+def _normalise_command(command):
+    """Lower-case the command and strip filler ("hey", "can you", "please", "thanks"...)."""
     c = re.sub(r"[^\w\s':]", " ", command.lower())
     c = re.sub(r"^(hey |ok |okay |yo )", "", c.strip())
     c = re.sub(r"^((can|could|would) you |please |just |now )+", "", c)
     c = re.sub(r"\s+(please|for me|now|thanks|thank you)$", "", c).strip()
-    c = re.sub(r"\s+", " ", c)
+    return re.sub(r"\s+", " ", c)
+
+
+def _quick_clock(c, now):
+    """Time, date and the stopwatch."""
+    if re.fullmatch(r"(what('s| is) the )?time( is it)?( now| right now)?|what time is it( now)?|tell me the time", c):
+        return f"It's {now.strftime('%I:%M %p').lstrip('0')}."
+    if re.fullmatch(r"(what('s| is) )?(the )?(date|day)( is it)?( today)?|what('s| is) today('s date)?", c):
+        return f"It's {now.strftime('%A, %d %B').replace(' 0', ' ')}."
+    if re.fullmatch(r"start (a |the )?stopwatch", c):
+        return features.stopwatch("start")
+    if re.fullmatch(r"stop (the )?stopwatch", c):
+        return features.stopwatch("stop")
+    return NO_MATCH
+
+
+def _quick_open(c, now):
+    """"open X": a known website or a Start-menu app. None means "let the AI handle it" (files, folders...)."""
+    import desktop
+    m = re.fullmatch(r"(open|go to|launch|start|pull up) (up )?(the )?(.+?)( app| website| site)?", c)
+    if m and re.search(r"\b(timer|stopwatch|focus|session|reminder)\b", m.group(4)):
+        m = None  # "start a timer" etc. isn't an app
+    if m:
+        target = m.group(4).strip()
+        if target in QUICK_SITES:
+            skills.open_website(QUICK_SITES[target])
+            return random.choice(["Opening it now.", "On screen now.", "Done!"])
+        launched = desktop.launch_start_app(target) if platform.system() in ("Windows", "Darwin") and \
+            not re.search(r"\b(my|file|folder|document|essay|latest|download|the)\b", target) else None
+        if launched:
+            return random.choice(["Opening it now.", f"{launched[len('Launched '):].rstrip('.')} is opening.", "Done!"])
+        return None  # files, folders etc. - let the AI work it out
+    return NO_MATCH
+
+
+def _quick_controls(c, now):
+    """Volume, media keys, browser tabs, lock, screenshot and show-desktop."""
+    import desktop
+    if re.fullmatch(r"(turn (it|the volume|the sound) up|volume up|louder|turn up the volume|increase the volume)", c):
+        skills.change_volume("up")
+        return "Turned it up."
+    if re.fullmatch(r"(turn (it|the volume|the sound) down|volume down|quieter|turn down the volume|lower the volume)", c):
+        skills.change_volume("down")
+        return "Turned it down."
+    if re.fullmatch(r"(mute|unmute)( the)?( sound| volume| audio)?", c):
+        skills.change_volume("mute")
+        return "Muted." if c.startswith("mute") else "Unmuted."
+    if re.fullmatch(r"(pause|resume|play|unpause)( the)?( music| song| video| it)?", c):
+        skills.media_control("play_pause")
+        return "Paused." if c.startswith("pause") else "Done!"
+    if re.fullmatch(r"(next|skip)( this)?( song| track| video)?|play the next (song|track)", c):
+        skills.media_control("next")
+        return "Skipping."
+    if re.fullmatch(r"(previous|last|go back a)( song| track| video)?|play the previous (song|track)", c):
+        skills.media_control("previous")
+        return "Going back a track."
+    if re.fullmatch(r"(open a )?new tab|open( a)? tab", c):
+        desktop.browser_tab("new")
+        return "New tab."
+    if re.fullmatch(r"close (this|the|that)( browser)? tab", c):
+        desktop.browser_tab("close")
+        return "Tab closed."
+    if re.fullmatch(r"(go to the )?next tab|switch tab", c):
+        desktop.browser_tab("next")
+        return "Next tab."
+    if re.fullmatch(r"(go to the )?previous tab|go back a tab|last tab", c):
+        desktop.browser_tab("previous")
+        return "Previous tab."
+    if re.fullmatch(r"reopen (the |that |my )?(last |closed )*tab( i closed)?", c):
+        desktop.browser_tab("reopen")
+        return "Reopened it."
+    if re.fullmatch(r"lock (my |the )?(computer|laptop|pc|screen)", c):
+        skills.lock_computer()
+        return "Locked."
+    if re.fullmatch(r"(take a |grab a )?screenshot", c):
+        features.take_screenshot()
+        return "Got the screenshot."
+    if re.fullmatch(r"(show( me)? the desktop|minimi[sz]e everything|hide everything)", c):
+        desktop.window_action("", "show_desktop")
+        return "Here's the desktop."
+    return NO_MATCH
+
+
+def _quick_shortcuts(c, now):
+    # ---- the HUD's shortcut buttons (and the same phrases spoken) - always handled directly,
+    #      so they work the same every time and don't depend on the AI choosing the right tool
+    if re.fullmatch(r"(good )?morning( joel)?|(give me |read me |what's |whats )?(my |the |today's )?"
+                    r"(daily |morning )?briefing", c):
+        hour = now.hour
+        greeting = "Good morning!" if hour < 12 else "Good afternoon!" if hour < 18 else "Good evening!"
+        return f"{greeting} Here's your briefing. " + features.daily_briefing()
+    if re.fullmatch(r"what('s| is|s) on (my |the )?screen( right now)?|what am i looking at|"
+                    r"(describe|look at|read) (my |the )?screen", c):
+        return features.look_at_screen("What's on the screen?", "window")
+    m = re.fullmatch(r"(start |begin )?(a |the )?(focus|study|pomodoro)( session| timer| mode)?( for)? "
+                     r"(?P<a>\d+|five|ten|fifteen|twenty|twenty five|thirty|forty five|sixty) ?(minutes?|mins?)"
+                     r"( focus| session| of focus)?|(start |begin )?(a |an )?(?P<b>\d+) ?(minutes?|mins?) "
+                     r"(focus|study|pomodoro)( session| timer)?", c)
+    if m:
+        words = {"five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25, "thirty": 30,
+                 "forty five": 45, "sixty": 60}
+        amount = m.group("a") or m.group("b")
+        minutes = float(words.get(amount, amount))
+        task = "study" if re.search(r"\bstudy\b", c) else ""
+        return features.start_focus(minutes, task)
+    if re.fullmatch(r"(start |begin )?(a |the )?(focus|pomodoro)( session| timer)?", c):
+        return features.start_focus(25)
+    if re.fullmatch(r"((what|how)('s| is|s) )?(the )?weather( like)?( today| now| right now| outside| in "
+                    + re.escape(config.CITY.lower()) + r")?", c):
+        return skills.get_weather()
+    if re.fullmatch(r"(what('s| is|s) )?(the )?(latest |top |today's )?(news|headlines|news headlines)"
+                    r"( today| right now)?|what('s| is|s) happening in the world", c):
+        return extras.news_headlines(5)
+    if re.fullmatch(r"((list|show|read|tell)( me)?|what are|check) (all )?(my |the )?(reminders|timers|reminders and timers)"
+                    r"|(my |any )?reminders|do i have any reminders", c):
+        return features.list_reminders()
+    return NO_MATCH
+
+
+def _quick_chance_and_timers(c, now):
+    """Coin flips, dice and "set a timer for 5 minutes"."""
+    if re.fullmatch(r"(flip|toss) a coin|heads or tails", c):
+        return features.random_choice("coin")
+    if re.fullmatch(r"roll (a )?(die|dice)", c):
+        return features.random_choice("dice")
+    m = re.fullmatch(r"(set (a |an )?)?(timer|alarm) (for )?(\d+(?:\.\d+)?|a|an|one|two|three|five|ten|fifteen|twenty|thirty) "
+                     r"(seconds?|secs?|minutes?|mins?|hours?)( timer)?( for (the )?(.+))?", c) or \
+        re.fullmatch(r"set (a |an )?(\d+(?:\.\d+)?|one|two|three|five|ten|fifteen|twenty|thirty) "
+                     r"(seconds?|secs?|minutes?|mins?|hours?) timer( for (the )?(.+))?", c)
+    if m:
+        groups = [g for g in m.groups()]
+        words = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10, "fifteen": 15,
+                 "twenty": 20, "thirty": 30}
+        amount_text = next(g for g in groups if g and (g.replace(".", "").isdigit() or g in words))
+        unit = next(g for g in groups if g and re.fullmatch(r"(seconds?|secs?|minutes?|mins?|hours?)", g))
+        amount = float(words.get(amount_text, amount_text) if amount_text in words else amount_text)
+        minutes = amount / 60 if unit.startswith("s") else amount * 60 if unit.startswith("h") else amount
+        label = groups[-1] or "timer"
+        features.set_timer(minutes, label)
+        base = "second" if unit.startswith("s") else "hour" if unit.startswith("h") else "minute"
+        return f"Timer set for {amount:g} {base}{'s' if amount != 1 else ''}" + \
+            (f" for {label}." if label != "timer" else ".")
+    return NO_MATCH
+
+
+QUICK_STEPS = (_quick_clock, _quick_open, _quick_controls, _quick_shortcuts, _quick_chance_and_timers)
+
+
+def quick_command(command):
+    """Handle everyday commands instantly without asking the AI. Returns a reply, or None.
+    Each helper in QUICK_STEPS checks its own phrases, in this order; the first one that recognises
+    the command answers it."""
+    c = _normalise_command(command)
     now = datetime.datetime.now()
     try:
-        if re.fullmatch(r"(what('s| is) the )?time( is it)?( now| right now)?|what time is it( now)?|tell me the time", c):
-            return f"It's {now.strftime('%I:%M %p').lstrip('0')}."
-        if re.fullmatch(r"(what('s| is) )?(the )?(date|day)( is it)?( today)?|what('s| is) today('s date)?", c):
-            return f"It's {now.strftime('%A, %d %B').replace(' 0', ' ')}."
-        if re.fullmatch(r"start (a |the )?stopwatch", c):
-            return features.stopwatch("start")
-        if re.fullmatch(r"stop (the )?stopwatch", c):
-            return features.stopwatch("stop")
-        m = re.fullmatch(r"(open|go to|launch|start|pull up) (up )?(the )?(.+?)( app| website| site)?", c)
-        if m and re.search(r"\b(timer|stopwatch|focus|session|reminder)\b", m.group(4)):
-            m = None  # "start a timer" etc. isn't an app
-        if m:
-            target = m.group(4).strip()
-            if target in QUICK_SITES:
-                skills.open_website(QUICK_SITES[target])
-                return random.choice(["Opening it now.", "On screen now.", "Done!"])
-            launched = desktop.launch_start_app(target) if platform.system() in ("Windows", "Darwin") and \
-                not re.search(r"\b(my|file|folder|document|essay|latest|download|the)\b", target) else None
-            if launched:
-                return random.choice(["Opening it now.", f"{launched[len('Launched '):].rstrip('.')} is opening.", "Done!"])
-            return None  # files, folders etc. - let the AI work it out
-        if re.fullmatch(r"(turn (it|the volume|the sound) up|volume up|louder|turn up the volume|increase the volume)", c):
-            skills.change_volume("up")
-            return "Turned it up."
-        if re.fullmatch(r"(turn (it|the volume|the sound) down|volume down|quieter|turn down the volume|lower the volume)", c):
-            skills.change_volume("down")
-            return "Turned it down."
-        if re.fullmatch(r"(mute|unmute)( the)?( sound| volume| audio)?", c):
-            skills.change_volume("mute")
-            return "Muted." if c.startswith("mute") else "Unmuted."
-        if re.fullmatch(r"(pause|resume|play|unpause)( the)?( music| song| video| it)?", c):
-            skills.media_control("play_pause")
-            return "Paused." if c.startswith("pause") else "Done!"
-        if re.fullmatch(r"(next|skip)( this)?( song| track| video)?|play the next (song|track)", c):
-            skills.media_control("next")
-            return "Skipping."
-        if re.fullmatch(r"(previous|last|go back a)( song| track| video)?|play the previous (song|track)", c):
-            skills.media_control("previous")
-            return "Going back a track."
-        if re.fullmatch(r"(open a )?new tab|open( a)? tab", c):
-            desktop.browser_tab("new")
-            return "New tab."
-        if re.fullmatch(r"close (this|the|that)( browser)? tab", c):
-            desktop.browser_tab("close")
-            return "Tab closed."
-        if re.fullmatch(r"(go to the )?next tab|switch tab", c):
-            desktop.browser_tab("next")
-            return "Next tab."
-        if re.fullmatch(r"(go to the )?previous tab|go back a tab|last tab", c):
-            desktop.browser_tab("previous")
-            return "Previous tab."
-        if re.fullmatch(r"reopen (the |that |my )?(last |closed )*tab( i closed)?", c):
-            desktop.browser_tab("reopen")
-            return "Reopened it."
-        if re.fullmatch(r"lock (my |the )?(computer|laptop|pc|screen)", c):
-            skills.lock_computer()
-            return "Locked."
-        if re.fullmatch(r"(take a |grab a )?screenshot", c):
-            features.take_screenshot()
-            return "Got the screenshot."
-        if re.fullmatch(r"(show( me)? the desktop|minimi[sz]e everything|hide everything)", c):
-            desktop.window_action("", "show_desktop")
-            return "Here's the desktop."
-        # ---- the HUD's shortcut buttons (and the same phrases spoken) - always handled directly,
-        #      so they work the same every time and don't depend on the AI choosing the right tool
-        if re.fullmatch(r"(good )?morning( joel)?|(give me |read me |what's |whats )?(my |the |today's )?"
-                        r"(daily |morning )?briefing", c):
-            hour = now.hour
-            greeting = "Good morning!" if hour < 12 else "Good afternoon!" if hour < 18 else "Good evening!"
-            return f"{greeting} Here's your briefing. " + features.daily_briefing()
-        if re.fullmatch(r"what('s| is|s) on (my |the )?screen( right now)?|what am i looking at|"
-                        r"(describe|look at|read) (my |the )?screen", c):
-            return features.look_at_screen("What's on the screen?", "window")
-        m = re.fullmatch(r"(start |begin )?(a |the )?(focus|study|pomodoro)( session| timer| mode)?( for)? "
-                         r"(?P<a>\d+|five|ten|fifteen|twenty|twenty five|thirty|forty five|sixty) ?(minutes?|mins?)"
-                         r"( focus| session| of focus)?|(start |begin )?(a |an )?(?P<b>\d+) ?(minutes?|mins?) "
-                         r"(focus|study|pomodoro)( session| timer)?", c)
-        if m:
-            words = {"five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25, "thirty": 30,
-                     "forty five": 45, "sixty": 60}
-            amount = m.group("a") or m.group("b")
-            minutes = float(words.get(amount, amount))
-            task = "study" if re.search(r"\bstudy\b", c) else ""
-            return features.start_focus(minutes, task)
-        if re.fullmatch(r"(start |begin )?(a |the )?(focus|pomodoro)( session| timer)?", c):
-            return features.start_focus(25)
-        if re.fullmatch(r"((what|how)('s| is|s) )?(the )?weather( like)?( today| now| right now| outside| in "
-                        + re.escape(config.CITY.lower()) + r")?", c):
-            return skills.get_weather()
-        if re.fullmatch(r"(what('s| is|s) )?(the )?(latest |top |today's )?(news|headlines|news headlines)"
-                        r"( today| right now)?|what('s| is|s) happening in the world", c):
-            return extras.news_headlines(5)
-        if re.fullmatch(r"((list|show|read|tell)( me)?|what are|check) (all )?(my |the )?(reminders|timers|reminders and timers)"
-                        r"|(my |any )?reminders|do i have any reminders", c):
-            return features.list_reminders()
-        if re.fullmatch(r"(flip|toss) a coin|heads or tails", c):
-            return features.random_choice("coin")
-        if re.fullmatch(r"roll (a )?(die|dice)", c):
-            return features.random_choice("dice")
-        m = re.fullmatch(r"(set (a |an )?)?(timer|alarm) (for )?(\d+(?:\.\d+)?|a|an|one|two|three|five|ten|fifteen|twenty|thirty) "
-                         r"(seconds?|secs?|minutes?|mins?|hours?)( timer)?( for (the )?(.+))?", c) or \
-            re.fullmatch(r"set (a |an )?(\d+(?:\.\d+)?|one|two|three|five|ten|fifteen|twenty|thirty) "
-                         r"(seconds?|secs?|minutes?|mins?|hours?) timer( for (the )?(.+))?", c)
-        if m:
-            groups = [g for g in m.groups()]
-            words = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10, "fifteen": 15,
-                     "twenty": 20, "thirty": 30}
-            amount_text = next(g for g in groups if g and (g.replace(".", "").isdigit() or g in words))
-            unit = next(g for g in groups if g and re.fullmatch(r"(seconds?|secs?|minutes?|mins?|hours?)", g))
-            amount = float(words.get(amount_text, amount_text) if amount_text in words else amount_text)
-            minutes = amount / 60 if unit.startswith("s") else amount * 60 if unit.startswith("h") else amount
-            label = groups[-1] or "timer"
-            features.set_timer(minutes, label)
-            base = "second" if unit.startswith("s") else "hour" if unit.startswith("h") else "minute"
-            return f"Timer set for {amount:g} {base}{'s' if amount != 1 else ''}" + \
-                (f" for {label}." if label != "timer" else ".")
+        for step in QUICK_STEPS:
+            reply = step(c, now)
+            if reply is not NO_MATCH:
+                return reply
     except Exception as error:
         print(f"[quick] {error}")
         return None
@@ -796,32 +839,7 @@ class Joel:
         if action == "settings":
             self.emit("settings", dict(prefs.current(config), startup=_startup_enabled()))
         elif action == "settings_save":
-            values = dict(text or {})
-            if "START_AT_LOGIN" in values:
-                import startup
-                want = bool(values.pop("START_AT_LOGIN"))
-                if want != _startup_enabled():
-                    (startup.enable if want else startup.disable)()
-            changed = prefs.update(config, values)
-            self.emit("sys", "Settings saved." if changed else "Nothing changed.")
-            if {"CITY", "TEMPERATURE_UNIT"} & set(changed):
-                self.emit("info", {"city": config.CITY})
-                def refresh_weather():
-                    try:
-                        self.emit("info", {"weather": skills.weather_brief()})
-                    except Exception as error:
-                        print(f"[weather] {error}")
-                threading.Thread(target=refresh_weather, daemon=True).start()
-            if "WAKE_WORD" in changed:  # takes effect straight away - no restart needed
-                self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
-                self.emit("sys", f"Wake word is now \u201cHey {wake_name()}\u201d.")
-                if config.WAKE_ENGINE == "offline":
-                    self.emit("sys", "Note: the offline detector only knows its built-in phrase - set WAKE_ENGINE "
-                                     "to \"transcribe\" in config.py for a custom wake word.")
-            if "DAILY_TOKEN_BUDGET" in changed:
-                self.emit("info", self.brain_info())
-            if {"DESK_CLOCK_MINUTES", "CAMERA_ENABLED"} & set(changed):
-                self.emit("info", self.display_info())
+            self._hud_settings_save(text)
         elif action == "diagnostics":
             import diagnostics
             threading.Thread(target=lambda: self.emit("diagnostics", {
@@ -850,59 +868,17 @@ class Joel:
         elif action == "approvals":
             self.emit("approvals", safety.recent_approvals(60))
         elif action == "backup":
-            import maintenance
-            try:
-                path = maintenance.daily_backup(force=True)
-                self.emit("sys", f"Backed up to {path.parent}.")
-            except Exception as error:
-                self.emit("sys", f"Backup failed: {error}")
+            self._hud_backup()
         elif action == "open":
-            target = {"data": BASE / "data", "folder": BASE, "log": BASE / "joel.log",
-                      "backups": None}.get(str(text))
-            if text == "backups":
-                import maintenance
-                target = maintenance.backup_folder()
-            if target is not None:
-                import desktop
-                desktop.open_path(str(target))
+            self._hud_open(text)
         elif action == "setup_save":
             threading.Thread(target=self._setup_save, args=(dict(text or {}),), daemon=True).start()
         elif action == "setup_test":
             threading.Thread(target=self._setup_test, args=(dict(text or {}),), daemon=True).start()
         elif action == "focus":
-            import lifestyle
-            if text:
-                minutes = None
-                try:
-                    minutes = float(text) if not isinstance(text, bool) else None
-                except (TypeError, ValueError):
-                    pass
-                self.emit("sys", lifestyle.focus_on(minutes))
-            else:
-                said, held = lifestyle.focus_off()
-                if held:
-                    threading.Thread(target=self.speak, args=(said + " " + lifestyle.held_summary(held),),
-                                     daemon=True).start()
-                else:
-                    self.emit("sys", said)
-            self.emit("info", {"focus": lifestyle.focus_status()})
+            self._hud_focus(text)
         elif action in ("habit_check", "habit_undo", "habit_remove", "habit_add"):
-            import lifestyle
-            name = str(text or "").strip()
-            if not name:
-                return
-            if action in ("habit_check", "habit_add"):
-                before = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
-                result = lifestyle.habit_check_in(name)
-                after = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
-                milestone = any(v in lifestyle.MILESTONES and v != before.get(k) for k, v in after.items())
-                if milestone:
-                    threading.Thread(target=self.speak, args=(result,), daemon=True).start()
-                else:
-                    self.emit("sys", result)
-            else:
-                self.emit("sys", (lifestyle.habit_undo if action == "habit_undo" else lifestyle.habit_remove)(name))
-            self.emit("habits", lifestyle.habits_overview())
+            self._hud_habit(action, text)
         elif action == "memview":
             self.emit("memview", self.memory_view())
         elif action == "hist_del":
@@ -915,12 +891,103 @@ class Joel:
             self.emit("sys", features.clear_history())
             self.emit("memview", self.memory_view())
         elif action == "mem_wipe":
-            import memory
-            for _ in range(len(memory.facts())):
-                memory.delete(0)
-            self.emit("sys", "Done - I've forgotten every fact I'd saved about you.")
-            self.emit("memory", {"facts": memory.facts(), "suggestions": memory.suggestions()})
-            self.emit("memview", self.memory_view())
+            self._hud_mem_wipe()
+
+    def _hud_settings_save(self, text):
+        """Save the Settings panel and apply the changes that take effect straight away."""
+        values = dict(text or {})
+        if "START_AT_LOGIN" in values:
+            import startup
+            want = bool(values.pop("START_AT_LOGIN"))
+            if want != _startup_enabled():
+                (startup.enable if want else startup.disable)()
+        changed = prefs.update(config, values)
+        self.emit("sys", "Settings saved." if changed else "Nothing changed.")
+        if {"CITY", "TEMPERATURE_UNIT"} & set(changed):
+            self.emit("info", {"city": config.CITY})
+            def refresh_weather():
+                try:
+                    self.emit("info", {"weather": skills.weather_brief()})
+                except Exception as error:
+                    print(f"[weather] {error}")
+            threading.Thread(target=refresh_weather, daemon=True).start()
+        if "WAKE_WORD" in changed:  # takes effect straight away - no restart needed
+            self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
+            self.emit("sys", f"Wake word is now \u201cHey {wake_name()}\u201d.")
+            if config.WAKE_ENGINE == "offline":
+                self.emit("sys", "Note: the offline detector only knows its built-in phrase - set WAKE_ENGINE "
+                                 "to \"transcribe\" in config.py for a custom wake word.")
+        if "DAILY_TOKEN_BUDGET" in changed:
+            self.emit("info", self.brain_info())
+        if {"DESK_CLOCK_MINUTES", "CAMERA_ENABLED"} & set(changed):
+            self.emit("info", self.display_info())
+
+    def _hud_backup(self):
+        """Menu > Back up now."""
+        import maintenance
+        try:
+            path = maintenance.daily_backup(force=True)
+            self.emit("sys", f"Backed up to {path.parent}.")
+        except Exception as error:
+            self.emit("sys", f"Backup failed: {error}")
+
+    def _hud_open(self, text):
+        """Menu links that open JOEL's data folder, his folder, the log or the backups."""
+        target = {"data": BASE / "data", "folder": BASE, "log": BASE / "joel.log",
+                  "backups": None}.get(str(text))
+        if text == "backups":
+            import maintenance
+            target = maintenance.backup_folder()
+        if target is not None:
+            import desktop
+            desktop.open_path(str(target))
+
+    def _hud_focus(self, text):
+        """The focus switch: on (optionally for N minutes) or off, reading out anything held back."""
+        import lifestyle
+        if text:
+            minutes = None
+            try:
+                minutes = float(text) if not isinstance(text, bool) else None
+            except (TypeError, ValueError):
+                pass
+            self.emit("sys", lifestyle.focus_on(minutes))
+        else:
+            said, held = lifestyle.focus_off()
+            if held:
+                threading.Thread(target=self.speak, args=(said + " " + lifestyle.held_summary(held),),
+                                 daemon=True).start()
+            else:
+                self.emit("sys", said)
+        self.emit("info", {"focus": lifestyle.focus_status()})
+
+    def _hud_habit(self, action, text):
+        """Habit buttons: check in / add (spoken aloud on a streak milestone), undo or remove."""
+        import lifestyle
+        name = str(text or "").strip()
+        if not name:
+            return
+        if action in ("habit_check", "habit_add"):
+            before = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
+            result = lifestyle.habit_check_in(name)
+            after = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
+            milestone = any(v in lifestyle.MILESTONES and v != before.get(k) for k, v in after.items())
+            if milestone:
+                threading.Thread(target=self.speak, args=(result,), daemon=True).start()
+            else:
+                self.emit("sys", result)
+        else:
+            self.emit("sys", (lifestyle.habit_undo if action == "habit_undo" else lifestyle.habit_remove)(name))
+        self.emit("habits", lifestyle.habits_overview())
+
+    def _hud_mem_wipe(self):
+        """Forget every saved fact about the user (the Memory panel's wipe button)."""
+        import memory
+        for _ in range(len(memory.facts())):
+            memory.delete(0)
+        self.emit("sys", "Done - I've forgotten every fact I'd saved about you.")
+        self.emit("memory", {"facts": memory.facts(), "suggestions": memory.suggestions()})
+        self.emit("memview", self.memory_view())
 
     def set_camera_access(self, enabled):
         """Voice switch for the camera setting ('turn on the camera'). Saved like the Settings panel switch."""
@@ -1159,14 +1226,34 @@ class Joel:
 
     # --------------------------------------------------------------------- main loop
     def run(self):
+        """JOEL's main loop: start up, greet, then keep handling typed and spoken commands until he's closed."""
         self.main_thread = threading.current_thread()
+        if not self._boot():
+            return
+        self._connect_skills_and_hud()
+        features.play_sound("startup")
+        time.sleep(0.8)
+        self.speak(self._greeting())
+
+        while self.running:
+            try:
+                self._loop_step()
+            except Exception:
+                traceback.print_exc()
+                self.emit("state", "error")
+                features.play_sound("error")
+                self.speak("Whoops, I hit a glitch there. Still running though.")
+
+    def _boot(self):
+        """Show the setup guide on first run, otherwise start the brain and the microphone.
+        Returns False if JOEL can't go on (setup mode ended, or start-up failed)."""
         self.emit("state", "booting")
         if getattr(self, "setup_mode", False):  # first run: the HUD's setup guide saves a key, then restarts
             self.emit("sys", "Welcome! Let's get JOEL set up.")
             self.emit("setup", setup_info())
             while self.running:
                 time.sleep(0.5)
-            return
+            return False
         self.emit("sys", "Initialising J.O.E.L. ...")
         try:
             self.brain = make_brain()
@@ -1176,7 +1263,7 @@ class Joel:
             self.emit("state", "error")
             print(f"[ears] {error}")
             self.speak("I can't access a microphone. Please plug one in or allow microphone access, then restart me.")
-            return
+            return False
         except Exception as error:  # never sit on "Initialising" forever - say what went wrong
             traceback.print_exc()  # (no local "import traceback" here: it broke the crash handler further down)
             self.emit("state", "error")
@@ -1184,8 +1271,12 @@ class Joel:
             try:
                 self.speak("Something went wrong while I was starting up. The details are in my log file.")
             except Exception as _err:
-                errlog.note('joel.Joel.run', _err)
-            return
+                errlog.note('joel.Joel._boot', _err)
+            return False
+        return True
+
+    def _connect_skills_and_hud(self):
+        """Hook the brain, ears and skills up to the HUD, start the background helpers and warm-ups."""
         skills.set_speaker(self.speak)
         self.ears.on_audio = self._start_speaker_check
         if self.ui is not None and hasattr(self.ears.microphone, "listeners"):
@@ -1220,90 +1311,89 @@ class Joel:
         import files
         threading.Thread(target=files.run_watcher, daemon=True).start()  # watched-folder rules
 
-        features.play_sound("startup")
-        time.sleep(0.8)
-        self.speak(self._greeting())
+    def _loop_step(self):
+        """One pass of the main loop: typed commands first, then listen once and handle what was heard."""
+        while not self.inbox.empty():  # typed commands first
+            typed = self.inbox.get()
+            print(f"(typed) {typed}")
+            CURRENT_SPEAKER["typed"] = True
+            self.emit("you", typed)
+            self.handle(typed)
+        if getattr(self, "translation", None):
+            self._translation_step()
+            return
+        if getattr(self, "mic_off", False):  # microphone switched off in the HUD menu: typing only
+            self.emit("state", "listening")
+            time.sleep(0.2)
+            return
+        self.emit("state", self._idle_state())
+        if self._using_wake_engine() and time.time() >= self.awake_until and not self.barge_audio:
+            self.wake_event.wait(0.25)  # nothing is transcribed until "Hey Joel" is heard
+            self.wake_event.clear()
+            return
+        self.wake_event.clear()
+        try:
+            prefix, self.barge_audio = self.barge_audio, b""
+            heard = self.ears.listen(timeout=1.5 if not prefix else 2, prefix=prefix)
+        except ConnectionError:
+            self.emit("state", "error")
+            self.speak("My speech recognition service is unreachable. Check the internet connection.")
+            time.sleep(5)
+            return
+        if not heard:
+            return
+        print(f"(heard) {heard}")
+        command = self.find_command(heard)
+        from_barge = bool(prefix)
+        if command is None and from_barge and self._is_own_echo(heard):
+            print("[echo] Ignored my own voice coming back through the mic.")
+            self.addressed_until = 0
+            return
+        # A barge-in without "Joel" must be a voice he knows - otherwise it's likely his own echo
+        without_name = command is None and (time.time() >= self.addressed_until or from_barge)
+        if command is None:
+            if time.time() >= self.awake_until:
+                return  # not talking to JOEL
+            command = re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", heard.lower())).strip(" .,")
+            if not command:
+                return
+        if not (self._using_wake_engine() and time.time() < self.addressed_until):
+            features.play_sound("wake")  # (the detector already chimed)
+        self.addressed_until = 0
+        self.emit("you", heard)
+        if command == "":
+            command = self._rest_of_command()
+            if command is None:
+                return
+        self.awake_until = 0
+        command = self._finish_sentence(command)
+        if not self._identify_speaker(require_known=without_name):
+            return
+        self.handle(command)
 
-        while self.running:
-            try:
-                while not self.inbox.empty():  # typed commands first
-                    typed = self.inbox.get()
-                    print(f"(typed) {typed}")
-                    CURRENT_SPEAKER["typed"] = True
-                    self.emit("you", typed)
-                    self.handle(typed)
-                if getattr(self, "translation", None):
-                    self._translation_step()
-                    continue
-                if getattr(self, "mic_off", False):  # microphone switched off in the HUD menu: typing only
-                    self.emit("state", "listening")
-                    time.sleep(0.2)
-                    continue
-                self.emit("state", self._idle_state())
-                if self._using_wake_engine() and time.time() >= self.awake_until and not self.barge_audio:
-                    self.wake_event.wait(0.25)  # nothing is transcribed until "Hey Joel" is heard
-                    self.wake_event.clear()
-                    continue
-                self.wake_event.clear()
-                try:
-                    prefix, self.barge_audio = self.barge_audio, b""
-                    heard = self.ears.listen(timeout=1.5 if not prefix else 2, prefix=prefix)
-                except ConnectionError:
-                    self.emit("state", "error")
-                    self.speak("My speech recognition service is unreachable. Check the internet connection.")
-                    time.sleep(5)
-                    continue
-                if not heard:
-                    continue
-                print(f"(heard) {heard}")
-                command = self.find_command(heard)
-                from_barge = bool(prefix)
-                if command is None and from_barge and self._is_own_echo(heard):
-                    print("[echo] Ignored my own voice coming back through the mic.")
-                    self.addressed_until = 0
-                    continue
-                # A barge-in without "Joel" must be a voice he knows - otherwise it's likely his own echo
-                without_name = command is None and (time.time() >= self.addressed_until or from_barge)
-                if command is None:
-                    if time.time() >= self.awake_until:
-                        continue  # not talking to JOEL
-                    command = re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", heard.lower())).strip(" .,")
-                    if not command:
-                        continue
-                if not (self._using_wake_engine() and time.time() < self.addressed_until):
-                    features.play_sound("wake")  # (the detector already chimed)
-                self.addressed_until = 0
-                self.emit("you", heard)
-                if command == "":
-                    # Just his name. The user is very likely still talking ("Joel... open YouTube"),
-                    # so don't talk over them: chime, turn green and keep listening without clearing
-                    # the microphone. (Pausing after his name is normal - it isn't a cut-off,
-                    # so it doesn't change how long he waits at the end of sentences.)
-                    self.emit("state", "awake")
-                    rest = self.ears.listen(timeout=4)
-                    if not rest:
-                        self.awake_until = time.time() + 6  # stay ready; no need to say "Joel" again
-                        continue
-                    print(f"(heard, continued) {rest}")
-                    again = self.find_command(rest)
-                    if again == "":  # just his name again - not a request
-                        self.awake_until = time.time() + 6
-                        continue
-                    self.emit("you", rest)
-                    command = again if again else re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", rest.lower())).strip(" .,")
-                    if not command:
-                        self.awake_until = time.time() + 6
-                        continue
-                self.awake_until = 0
-                command = self._finish_sentence(command)
-                if not self._identify_speaker(require_known=without_name):
-                    continue
-                self.handle(command)
-            except Exception:
-                traceback.print_exc()
-                self.emit("state", "error")
-                features.play_sound("error")
-                self.speak("Whoops, I hit a glitch there. Still running though.")
+    def _rest_of_command(self):
+        """Only his name was heard ("Joel..."): keep listening for the request itself.
+        Returns the command, or None if nothing usable followed (he then stays awake for a few seconds)."""
+        # Just his name. The user is very likely still talking ("Joel... open YouTube"),
+        # so don't talk over them: chime, turn green and keep listening without clearing
+        # the microphone. (Pausing after his name is normal - it isn't a cut-off,
+        # so it doesn't change how long he waits at the end of sentences.)
+        self.emit("state", "awake")
+        rest = self.ears.listen(timeout=4)
+        if not rest:
+            self.awake_until = time.time() + 6  # stay ready; no need to say "Joel" again
+            return None
+        print(f"(heard, continued) {rest}")
+        again = self.find_command(rest)
+        if again == "":  # just his name again - not a request
+            self.awake_until = time.time() + 6
+            return None
+        self.emit("you", rest)
+        command = again if again else re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", rest.lower())).strip(" .,")
+        if not command:
+            self.awake_until = time.time() + 6
+            return None
+        return command
 
     def _finish_sentence(self, command):
         """If the user paused mid-sentence ("open my ..."), wait for the rest and learn their rhythm."""
@@ -1383,7 +1473,8 @@ class Joel:
         future = self._speaker_future
         try:
             name, score = future.result(timeout=3) if future else self.voiceid.identify(self.ears.last_audio_16k())
-        except Exception:
+        except Exception as _err:
+            errlog.note('joel.Joel._identify_speaker', _err)
             name, score = self.voiceid.identify(self.ears.last_audio_16k())
         CURRENT_SPEAKER["name"] = name
         print(f"[voiceid] speaker: {name or 'unknown'} (match {score:.2f})")
@@ -1528,7 +1619,8 @@ def _startup_enabled():
     try:
         import startup
         return startup.is_enabled()
-    except Exception:
+    except Exception as _err:
+        errlog.note('joel._startup_enabled', _err)
         return False
 
 

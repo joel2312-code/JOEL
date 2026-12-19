@@ -1,5 +1,6 @@
 """
 Smaller abilities: reading a web page, dark mode, and (on a Mac) Apple Notes, Reminders and Messages.
+skills.py registers these as tools the AI can call.
 """
 
 import html

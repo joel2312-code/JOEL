@@ -29,7 +29,8 @@ def mac_accessibility():
         lib = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
         lib.AXIsProcessTrusted.restype = ctypes.c_bool
         return bool(lib.AXIsProcessTrusted())
-    except Exception:
+    except Exception as _err:
+        errlog.note('diagnostics.mac_accessibility', _err)
         return None
 
 
@@ -38,7 +39,8 @@ def mac_screen_recording():
         cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
         cg.CGPreflightScreenCaptureAccess.restype = ctypes.c_bool
         return bool(cg.CGPreflightScreenCaptureAccess())
-    except Exception:
+    except Exception as _err:
+        errlog.note('diagnostics.mac_screen_recording', _err)
         return None
 
 
@@ -59,7 +61,8 @@ def mac_microphone():
         status = send(objc.objc_getClass(b"AVCaptureDevice"), objc.sel_registerName(b"authorizationStatusForMediaType:"),
                       audio)
         return {3: True, 0: None}.get(status, False)
-    except Exception:
+    except Exception as _err:
+        errlog.note('diagnostics.mac_microphone', _err)
         return None
 
 
@@ -107,7 +110,8 @@ def windows_microphone():
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
             value, _ = winreg.QueryValueEx(key, "Value")
         return value != "Deny"
-    except Exception:
+    except Exception as _err:
+        errlog.note('diagnostics.windows_microphone', _err)
         return None
 
 
@@ -121,7 +125,8 @@ def checks(joel=None, test_model=True, key_pool=None):
 
     try:
         pool = key_pool() if key_pool else []
-    except Exception:
+    except Exception as _err:
+        errlog.note('diagnostics.checks', _err)
         pool = []
     results.append(_item("API key", bool(pool), f"{len(pool)} key(s) saved" if pool else "No API key saved",
                          "Run the setup guide and paste a key.", "api_key"))

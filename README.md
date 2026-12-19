@@ -10,7 +10,7 @@ Say **"Hey Joel"**, click the arc reactor, or just type. He opens apps and files
 reads your email and calendar, sets reminders, looks at your screen, searches the web, and remembers what you tell him.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.10-3.14](https://img.shields.io/badge/python-3.10--3.14-blue.svg)](https://www.python.org/downloads/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#platform-support)
 [![CI](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml/badge.svg)](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
@@ -57,7 +57,7 @@ it (no admin rights needed), sets everything up and starts JOEL, whose setup gui
 puts shortcuts on your Desktop and in the Start menu. Run it again any time to update JOEL; your settings are kept.
 (If Windows says "Windows protected your PC", click **More info → Run anyway** — the file isn't code-signed.)
 
-**You'll need:** Python 3.10 or newer, a microphone, and an API key for at least one AI provider
+**You'll need:** Python 3.10 to 3.14 (3.15 isn't supported yet), a microphone, and an API key for at least one AI provider
 (a free [Groq key](https://console.groq.com/keys) is enough to start).
 
 ```bash
@@ -75,7 +75,7 @@ The installer and `run_joel` stay in the main folder. Every other helper — cha
 accounts, update, debug, clean up, start at login — is in the **`scripts`** folder.
 
 **macOS** — double-click `install_mac.command` (if macOS says it can't be opened, run `bash install_mac_linux.sh`
-in Terminal instead; downloaded from GitHub, the `.command` files may need `chmod +x *.command *.sh scripts/*` once). It finds or installs Python 3.10+, sets everything up, asks for your API key and can add a
+in Terminal instead; downloaded from GitHub, the `.command` files may need `chmod +x *.command *.sh scripts/*` once). It finds or installs Python 3.10–3.14, sets everything up, asks for your API key and can add a
 **JOEL app** to your Applications folder. Then start JOEL from Launchpad/Spotlight, or double-click `run_joel.command`.
 
 The first time, click **Allow** when macOS asks, and switch JOEL (or Terminal) on in

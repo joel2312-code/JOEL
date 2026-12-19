@@ -67,7 +67,7 @@ goto python
 :havefiles
 echo   [1/4] JOEL's files: %HERE%
 
-rem ---------------------------------------------------------------- 2. Python 3.10-3.13
+rem ---------------------------------------------------------------- 2. Python 3.10-3.14
 :python
 cd /d "%HERE%"
 echo   [2/4] Checking for Python...
@@ -97,10 +97,13 @@ echo         Using %PYEXE%
 
 rem ---------------------------------------------------------------- 3. Virtual environment + packages
 echo   [3/4] Installing JOEL's parts (the longest step)...
-rem Reuse a working environment (fast updates); rebuild a broken one.
+rem Reuse a working environment (fast updates). Rebuild one that's broken or was made with a Python
+rem JOEL can't use (e.g. 3.15, which some of his parts don't support yet).
 if not exist "venv\Scripts\python.exe" goto makevenv
-"venv\Scripts\python.exe" -c "import sys" >nul 2>nul && goto havevenv
-rmdir /s /q venv
+"venv\Scripts\python.exe" -c "import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 14) else 1)" >nul 2>nul && goto havevenv
+echo         Rebuilding JOEL's Python environment with %PYEXE%...
+rmdir /s /q venv >nul 2>nul
+if exist "venv\Scripts\python.exe" goto venvbusy
 :makevenv
 "%PYEXE%" -m venv venv >>"%LOG%" 2>&1
 :havevenv
@@ -128,18 +131,16 @@ exit /b 0
 
 rem ====================================================================== helpers
 :findpython
-rem Sets PYEXE to a Python 3.10-3.13 (newer versions don't have all of JOEL's parts yet).
+rem Sets PYEXE to a Python 3.10-3.14 (3.15 and newer don't have all of JOEL's parts yet).
 set "PYEXE="
-for %%V in (3.12 3.11 3.13 3.10) do if not defined PYEXE call :trypy py -%%V
+for %%V in (3.14 3.13 3.12 3.11 3.10) do if not defined PYEXE call :trypy py -%%V
 if not defined PYEXE call :trypy python
-if not defined PYEXE call :trypy "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
-if not defined PYEXE call :trypy "%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
-if not defined PYEXE call :trypy "%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+for %%V in (314 313 312 311 310) do if not defined PYEXE call :trypy "%LOCALAPPDATA%\Programs\Python\Python%%V\python.exe"
 exit /b 0
 
 :trypy
 del /q "%TEMP%\joel_py.txt" >nul 2>nul
-%* -c "import sys; ok = (3, 10) <= sys.version_info[:2] <= (3, 13); ok and open(r'%TEMP%\joel_py.txt', 'w').write(sys.executable)" >nul 2>nul
+%* -c "import sys; ok = (3, 10) <= sys.version_info[:2] <= (3, 14); ok and open(r'%TEMP%\joel_py.txt', 'w').write(sys.executable)" >nul 2>nul
 if exist "%TEMP%\joel_py.txt" set /p PYEXE=<"%TEMP%\joel_py.txt"
 del /q "%TEMP%\joel_py.txt" >nul 2>nul
 exit /b 0
@@ -157,6 +158,12 @@ echo.
 echo   Couldn't install Python automatically.
 echo   Install it from https://www.python.org/downloads/ (tick "Add python.exe to PATH"),
 echo   then double-click this installer again.
+goto fail
+
+:venvbusy
+echo.
+echo   JOEL's Python environment is in use, so it can't be rebuilt.
+echo   Quit JOEL (right-click his tray icon, then Quit) and double-click this installer again.
 goto fail
 
 :venvfail

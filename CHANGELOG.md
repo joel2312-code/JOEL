@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-19
+
+### Fixed
+- **Installing failed on Python 3.15** ("No matching distribution found for onnxruntime"): some of JOEL's parts
+  don't have Python 3.15 versions yet. The installers now use Python 3.10-3.14 (newest first, so 3.14 when you
+  have it), and `Install JOEL.bat` rebuilds a JOEL environment that was made with an unsupported Python by
+  itself. If JOEL is still running it asks you to quit him first. `update_joel` explains what to do instead of
+  failing with pip errors.
+
 ### Changed
 - **JOEL's code moved to `app/`.** The main folder now holds only the installers, `run_joel`, `config.py` and
   `supervisor.py` (which the shortcuts, taskbar pin and start-at-login use, so they keep working). Updating
@@ -13,6 +22,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **Tidy-up, no behaviour changes:** errors that were ignored silently are now noted in joel.log, and the longest
   functions in joel.py (`run`, `hud_action`, `quick_command`) are split into smaller helpers.
 - **Approval dialog** in JOEL's own style on Windows, and the HUD window now uses the JOEL logo on the taskbar.
+
+## 2.1.0 - 2.1.2 (2026-12-16)
+
+### Changed
 - **Helper scripts moved to `scripts/`.** The installers and `run_joel` stay in the main folder; set_api_key,
   connect_accounts, update_joel, run_joel_debug, install_browser, clean-up and start-at-login scripts are now in
   `scripts/`. JOEL's messages point to the new places.
@@ -144,7 +157,8 @@ First public release.
 - `companion.py` read a `COMPANION_PORT` setting that didn't exist; it now defaults to port 8765.
 - Removed unused imports in `skills.py` and `joel.py`.
 
-[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.1.3...HEAD
+[2.1.3]: https://github.com/joel2312-code/JOEL/compare/v2.1.2...v2.1.3
 [2.0.1]: https://github.com/joel2312-code/JOEL/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/joel2312-code/JOEL/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/joel2312-code/JOEL/releases/tag/v1.0.0

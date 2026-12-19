@@ -396,7 +396,7 @@ def play_sound(name):
 
 # ======================================================================== ICON & SHORTCUT
 def _png(size=256):
-    """Draw the arc-reactor icon as a PNG (no image libraries needed)."""
+    """Fallback icon, drawn as a PNG (no image libraries needed), if assets/ is missing."""
     c = size / 2
     rows = []
     for y in range(size):
@@ -426,9 +426,19 @@ def _png(size=256):
             + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
 
 
+ASSETS = BASE / "assets"
+
+
 def icon_files():
-    """Create data/joel.png and data/joel.ico once."""
+    """Put JOEL's logo in data/joel.png and data/joel.ico (refreshed whenever the logo in assets/ changes)."""
     png_path, ico_path = DATA / "joel.png", DATA / "joel.ico"
+    for name, target in (("joel.png", png_path), ("joel.ico", ico_path)):
+        source = ASSETS / name
+        try:
+            if source.exists() and (not target.exists() or target.read_bytes() != source.read_bytes()):
+                target.write_bytes(source.read_bytes())
+        except OSError as error:
+            print(f"[icon] {error}")
     if not png_path.exists() or not ico_path.exists():
         png_small, png_big = _png(64), _png(256)
         png_path.write_bytes(png_small)

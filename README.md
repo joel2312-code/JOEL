@@ -198,7 +198,7 @@ What you say is sent to the AI and speech providers you configure — read their
 **Safety rules JOEL follows** (see `safety.py`):
 - Sending emails or texts, deleting, power actions, unusual keyboard shortcuts, typing line breaks, risky buttons
   (Buy, Send, Delete…) and new memories you didn't ask for all show a native dialog that defaults to
-  **Don't Allow**; no answer in a minute means no. Every answer is logged (Menu › Approvals log).
+  **Don't Allow**; no answer in a minute means no. Every answer is logged (Menu › Behind the scenes › Approvals history).
 - He never types or remembers passwords, card, bank-account or ID numbers, or API keys, and never controls
   System Settings, password managers, Keychain, terminals or code editors.
 - After reading anything private or from the web in a request, opening a web address or search you didn't ask

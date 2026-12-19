@@ -65,7 +65,8 @@ class Voice:
             for phrase in phrases:
                 try:
                     self._synthesise(self._speakable(phrase), 0)
-                except Exception:
+                except Exception as _err:
+                    errlog.note('audio.Voice.warm_up.work', _err)
                     return
         if config.VOICE_ENGINE == "neural":
             threading.Thread(target=work, daemon=True).start()
@@ -462,7 +463,8 @@ class SoundDeviceMicrophone(sr.AudioSource):
         try:  # 16 kHz is what the wake-word and speech models want; most Windows mics accept it
             sounddevice.check_input_settings(device=device_index, samplerate=16000, channels=1, dtype="int16")
             self.SAMPLE_RATE = 16000
-        except Exception:
+        except Exception as _err:
+            errlog.note('audio.SoundDeviceMicrophone.__init__', _err)
             self.SAMPLE_RATE = int(sounddevice.query_devices(device_index, "input")["default_samplerate"])
         self.SAMPLE_WIDTH = 2  # 16-bit audio
         self.CHUNK = chunk_size

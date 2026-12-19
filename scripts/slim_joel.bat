@@ -20,7 +20,7 @@ echo  [1/4] Removing offline Whisper (about 160 MB)...
 echo.
 echo  [2/4] Making sure the wake word, voice ID and speech detector still work...
 "venv\Scripts\python.exe" -m pip install -q onnxruntime huggingface_hub
-"venv\Scripts\python.exe" -c "import onnxruntime, huggingface_hub, numpy, speech_detector; print('  All good.')"
+"venv\Scripts\python.exe" -c "import sys; sys.path[:0] = ['app', '.']; import onnxruntime, huggingface_hub, numpy, speech_detector; print('  All good.')"
 if errorlevel 1 goto failed
 
 echo.

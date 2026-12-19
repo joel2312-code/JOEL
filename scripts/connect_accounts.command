@@ -6,5 +6,5 @@ if [ ! -x venv/bin/python ]; then
   read -r -p "Press Return to close. " _
   exit 1
 fi
-./venv/bin/python connect_accounts.py
+./venv/bin/python app/connect_accounts.py
 read -r -p "Press Return to close. " _

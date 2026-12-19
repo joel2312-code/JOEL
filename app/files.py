@@ -17,7 +17,7 @@ from pathlib import Path
 
 import config
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 DATA = BASE / "data"
 UNDO = DATA / "file_undo.json"
 RULES = DATA / "watch_rules.json"

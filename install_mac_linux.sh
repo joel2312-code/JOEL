@@ -66,7 +66,7 @@ fi
 
 echo " [5/5] API key"
 if ! grep -q "_API_KEY=." .env 2>/dev/null; then
-  python set_api_key.py
+  python app/set_api_key.py
 fi
 
 if [[ $IS_MAC == 1 ]]; then

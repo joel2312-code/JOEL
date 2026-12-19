@@ -18,7 +18,7 @@ import numpy as np
 
 import config
 
-DATA = Path(__file__).resolve().parent / "data"
+DATA = Path(__file__).resolve().parent.parent / "data"
 DATA.mkdir(exist_ok=True)
 VOICES_FILE = DATA / "voices.json"
 MODEL_REPO = "Wespeaker/wespeaker-voxceleb-resnet34-LM"

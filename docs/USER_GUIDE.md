@@ -146,7 +146,7 @@ the next one, then goes back to your main brain once its limit resets. Settings 
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
-| He doesn't hear you | Run `list_mics.py` and set `MIC_INDEX` in config.py; check Windows microphone privacy settings |
+| He doesn't hear you | Run `python app/list_mics.py` and set `MIC_INDEX` in config.py; check Windows microphone privacy settings |
 | Mac: "macOS needs permission first" | System Settings › Privacy & Security › **Accessibility** (keys, typing, windows) or **Screen Recording** (seeing the screen): switch on JOEL or Terminal, then restart him |
 | Mac: the .command files won't open | Run `bash install_mac_linux.sh` in Terminal once — it makes them double-clickable |
 | He reacts to background talk | Set `FOLLOW_UP_SECONDS = 0` |

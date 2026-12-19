@@ -14,7 +14,7 @@ import numpy as np
 
 
 def get_assets_path():
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "models")
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "models")
 
 
 # The code below is adapted from https://github.com/snakers4/silero-vad.

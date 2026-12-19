@@ -13,7 +13,7 @@ from pathlib import Path
 
 import errlog
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 SYSTEM = platform.system()
 MAC_APP = Path.home() / "Applications" / "JOEL.app"
 LAUNCH_AGENT = Path.home() / "Library" / "LaunchAgents" / "io.github.joel.assistant.plist"

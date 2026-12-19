@@ -23,7 +23,7 @@ from pathlib import Path
 
 import errlog
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 LOG = BASE / "data" / "approvals.jsonl"
 SYSTEM = platform.system()
 TIMEOUT = 60
@@ -72,7 +72,7 @@ def _styled_dialog(title, detail):
     couldn't be shown - then the caller falls back to the native box."""
     import subprocess
     import sys
-    script = BASE / "joel_confirm.py"
+    script = Path(__file__).resolve().parent / "joel_confirm.py"
     if not script.exists():
         return None
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)

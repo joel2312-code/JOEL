@@ -1478,7 +1478,12 @@ class Joel:
             name, score = future.result(timeout=3) if future else self.voiceid.identify(self.ears.last_audio_16k())
         except Exception as _err:
             errlog.note('joel.Joel._identify_speaker', _err)
-            name, score = self.voiceid.identify(self.ears.last_audio_16k())
+            try:
+                name, score = self.voiceid.identify(self.ears.last_audio_16k())
+            except Exception as _err2:
+                # Voice ID itself is failing: don't crash the command, just treat the speaker as "couldn't tell"
+                errlog.note('joel.Joel._identify_speaker.retry', _err2)
+                name, score = None, -1.0
         CURRENT_SPEAKER["name"] = name
         print(f"[voiceid] speaker: {name or 'unknown'} (match {score:.2f})")
         self.emit("info", {"speaker": name or "UNKNOWN"})

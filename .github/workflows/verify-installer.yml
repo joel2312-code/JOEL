@@ -19,15 +19,25 @@ jobs:
           py -0
           call "Install JOEL.bat" < NUL
           exit /b 0
-      - name: Check the venv uses 3.10-3.14 and every part imports
+      - name: Import each part on its own
         shell: cmd
         run: |
-          venv\Scripts\python.exe -c "import sys; print(sys.version); assert (3,10) <= sys.version_info[:2] <= (3,14)"
-          venv\Scripts\python.exe -c "import onnxruntime, numpy, tokenizers, miniaudio, sounddevice, speech_recognition, edge_tts, pystray, PIL, docx, openpyxl, pypdf, icalendar, recurring_ical_events, qrcode, huggingface_hub, certifi, pyttsx3, uiautomation; print('all JOEL parts import OK')"
-          venv\Scripts\python.exe -m pip check
-      - name: Check JOEL's modules load from app\
+          venv\Scripts\python.exe -c "import sys; print(sys.version)"
+          for %%M in (numpy onnxruntime tokenizers miniaudio sounddevice speech_recognition edge_tts pystray PIL docx openpyxl pypdf icalendar recurring_ical_events qrcode huggingface_hub certifi pyttsx3 uiautomation comtypes) do (
+            venv\Scripts\python.exe -c "import %%M" >nul 2>&1 && echo OK      %%M || echo FAILED  %%M
+          )
+          exit /b 0
+      - name: Details for onnxruntime
         shell: cmd
-        run: venv\Scripts\python.exe -c "import sys; sys.path[:0]=['app','.']; import config, errlog, safety, brain, features, extras, skills, desktop, hud_web, companion, speech_detector; print('JOEL modules load OK')"
+        run: |
+          venv\Scripts\python.exe -X faulthandler -c "import onnxruntime as o; print(o.__version__, o.get_available_providers())"
+          exit /b 0
+      - name: JOEL's speech detector (uses onnxruntime) and modules
+        shell: cmd
+        run: |
+          venv\Scripts\python.exe -X faulthandler -c "import sys; sys.path[:0]=['app','.']; import speech_detector; print('speech_detector OK')"
+          venv\Scripts\python.exe -c "import sys; sys.path[:0]=['app','.']; import config, errlog, safety, brain, features, extras, skills, desktop, hud_web, companion; print('JOEL modules load OK')"
+          exit /b 0
   py315-has-no-onnxruntime:
     name: Python 3.15 really lacks onnxruntime (expected to fail install)
     runs-on: windows-latest

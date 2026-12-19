@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- **JOEL's code moved to `app/`.** The main folder now holds only the installers, `run_joel`, `config.py` and
+  `supervisor.py` (which the shortcuts, taskbar pin and start-at-login use, so they keep working). Updating
+  with `Install JOEL.bat` removes the old copies of the moved files from the main folder.
+- **Tidy-up, no behaviour changes:** errors that were ignored silently are now noted in joel.log, and the longest
+  functions in joel.py (`run`, `hud_action`, `quick_command`) are split into smaller helpers.
+- **Approval dialog** in JOEL's own style on Windows, and the HUD window now uses the JOEL logo on the taskbar.
 - **Helper scripts moved to `scripts/`.** The installers and `run_joel` stay in the main folder; set_api_key,
   connect_accounts, update_joel, run_joel_debug, install_browser, clean-up and start-at-login scripts are now in
   `scripts/`. JOEL's messages point to the new places.

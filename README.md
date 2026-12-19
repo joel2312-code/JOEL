@@ -101,7 +101,7 @@ bash run_joel.sh
 
 ## Choose your AI
 
-Set `BRAIN` in [`config.py`](config.py) (or run `scripts/set_api_key.bat` / `python set_api_key.py`). Each provider's key lives
+Set `BRAIN` in [`config.py`](config.py) (or run `scripts/set_api_key.bat` / `python app/set_api_key.py`). Each provider's key lives
 in `.env` under its own name, so you can store several and switch by changing one line.
 
 | `BRAIN` | Provider | Notes |
@@ -121,7 +121,7 @@ With `ROTATE_KEYS = True`, JOEL rests a key that hits a rate limit or quota and 
 returning to your main brain once its limit resets.
 
 ## Configuration
-- **API keys** — `scripts/set_api_key.bat` (or `python set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
+- **API keys** — `scripts/set_api_key.bat` (or `python app/set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
 - **Gmail / Outlook Calendar** — `scripts/connect_accounts.bat` (optional).
 - **Everything else** — edit [`config.py`](config.py): your name, city, voice, wake words, theme, quiet hours and more.
   Every setting is explained in the file.
@@ -160,7 +160,10 @@ flowchart LR
     Core --> TTS([Spoken reply])
 ```
 
-| File | What it does |
+JOEL's code is in the [`app/`](app) folder, so the main folder only holds what you use: the installers and
+`run_joel`, `config.py` (your settings) and `supervisor.py` (what the shortcuts start).
+
+| File (in `app/` unless noted) | What it does |
 |---|---|
 | `joel.py` | Main program: listening, AI brains, key rotation, conversation loop |
 | `features.py`, `extras.py`, `skills.py` | Reminders, memory, routines, news, documents and other abilities |
@@ -169,14 +172,14 @@ flowchart LR
 | `hud_web.py`, `hud_web/` | Modern web HUD — a local-only server (127.0.0.1) opened in Edge/Chrome app mode |
 | `hud.py` | Classic Tkinter HUD |
 | `wakeword.py`, `speech_detector.py`, `voiceid.py` | Wake word, voice-activity detection, and voice recognition |
-| `supervisor.py`, `startup.py`, `maintenance.py` | Crash restarts and tray/menu-bar icon, start at login, daily backups and log trimming |
+| `supervisor.py` (main folder), `startup.py`, `maintenance.py` | Crash restarts and tray/menu-bar icon, start at login, daily backups and log trimming |
 | `safety.py`, `prefs.py`, `diagnostics.py` | Approval dialogs and safety rules, in-HUD settings, and the self-check Diagnostics panel |
 | `memory.py`, `vault.py` | Long-term memory recalled by meaning, and Obsidian vault support |
 | `files.py`, `office.py`, `abilities.py` | File actions with undo, Excel and Word editing, web-page reading and Apple apps |
 | `browser.py`, `appcontrol.py` | JOEL's own Playwright browser, and control of other apps through the accessibility layer |
 | `macos.py` | The macOS layer (AppleScript-based window, keyboard, media and system control) |
 | `companion.py` | Phone companion page — off until you click **Show QR** in the HUD; home network only (see [SECURITY.md](SECURITY.md)) |
-| `config.py` | All user settings |
+| `config.py` (main folder) | All user settings |
 | `audio.py`, `brain.py`, `errlog.py` | Microphone and voice; AI providers, key rotation and brain classes; the log of ignored errors |
 | `tests/` | Offline repository-health tests |
 | `*.bat`, `*.sh`, `*.command` | Installers, launchers, and maintenance tools (Windows, macOS, Linux) |

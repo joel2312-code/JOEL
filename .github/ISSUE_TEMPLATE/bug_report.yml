@@ -36,5 +36,5 @@ body:
     id: log
     attributes:
       label: Log output
-      description: Run `scripts/run_joel_debug.bat` (or `python joel.py`) and paste the relevant lines from the console or `joel.log`.
+      description: Run `scripts/run_joel_debug.bat` (or `python app/joel.py`) and paste the relevant lines from the console or `joel.log`.
       render: text

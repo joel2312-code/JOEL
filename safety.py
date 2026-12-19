@@ -65,6 +65,30 @@ def _windows_dialog(title, text):
     return box(None, text, title, flags, 0, TIMEOUT * 1000) == 6  # 6 = Yes; 32000 = timed out
 
 
+def _styled_dialog(title, detail):
+    """JOEL-styled dialog (joel_confirm.py) in its own process. Returns True/False, or None if it
+    couldn't be shown - then the caller falls back to the native box."""
+    import subprocess
+    import sys
+    script = BASE / "joel_confirm.py"
+    if not script.exists():
+        return None
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        result = subprocess.run([sys.executable, str(script)], cwd=str(BASE), creationflags=flags,
+                                input=json.dumps({"title": title, "detail": detail, "timeout": TIMEOUT}),
+                                text=True, capture_output=True, timeout=TIMEOUT + 15)
+    except subprocess.TimeoutExpired:
+        return False  # the dialog got stuck: treat as no
+    except Exception as error:
+        print(f"[safety] styled dialog failed: {error}")
+        return None
+    if result.returncode in (0, 1):
+        return result.returncode == 0
+    print(f"[safety] styled dialog failed: {(result.stderr or '').strip()[-300:]}")
+    return None
+
+
 def _mac_dialog(title, text):
     import macos
     script = (f"display dialog {macos.quote(text)} with title {macos.quote(title)} "
@@ -96,7 +120,9 @@ def ask(action, detail, once_key=None):
     with _dialog_lock:  # one question at a time
         try:
             if SYSTEM == "Windows":
-                answer = _windows_dialog(title, text)
+                answer = _styled_dialog(title, clean(detail, 400))
+                if answer is None:
+                    answer = _windows_dialog(title, text)
             elif SYSTEM == "Darwin":
                 answer = _mac_dialog(title, text)
             else:

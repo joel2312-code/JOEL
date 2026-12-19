@@ -1226,14 +1226,34 @@ class Joel:
 
     # --------------------------------------------------------------------- main loop
     def run(self):
+        """JOEL's main loop: start up, greet, then keep handling typed and spoken commands until he's closed."""
         self.main_thread = threading.current_thread()
+        if not self._boot():
+            return
+        self._connect_skills_and_hud()
+        features.play_sound("startup")
+        time.sleep(0.8)
+        self.speak(self._greeting())
+
+        while self.running:
+            try:
+                self._loop_step()
+            except Exception:
+                traceback.print_exc()
+                self.emit("state", "error")
+                features.play_sound("error")
+                self.speak("Whoops, I hit a glitch there. Still running though.")
+
+    def _boot(self):
+        """Show the setup guide on first run, otherwise start the brain and the microphone.
+        Returns False if JOEL can't go on (setup mode ended, or start-up failed)."""
         self.emit("state", "booting")
         if getattr(self, "setup_mode", False):  # first run: the HUD's setup guide saves a key, then restarts
             self.emit("sys", "Welcome! Let's get JOEL set up.")
             self.emit("setup", setup_info())
             while self.running:
                 time.sleep(0.5)
-            return
+            return False
         self.emit("sys", "Initialising J.O.E.L. ...")
         try:
             self.brain = make_brain()
@@ -1243,7 +1263,7 @@ class Joel:
             self.emit("state", "error")
             print(f"[ears] {error}")
             self.speak("I can't access a microphone. Please plug one in or allow microphone access, then restart me.")
-            return
+            return False
         except Exception as error:  # never sit on "Initialising" forever - say what went wrong
             traceback.print_exc()  # (no local "import traceback" here: it broke the crash handler further down)
             self.emit("state", "error")
@@ -1251,8 +1271,12 @@ class Joel:
             try:
                 self.speak("Something went wrong while I was starting up. The details are in my log file.")
             except Exception as _err:
-                errlog.note('joel.Joel.run', _err)
-            return
+                errlog.note('joel.Joel._boot', _err)
+            return False
+        return True
+
+    def _connect_skills_and_hud(self):
+        """Hook the brain, ears and skills up to the HUD, start the background helpers and warm-ups."""
         skills.set_speaker(self.speak)
         self.ears.on_audio = self._start_speaker_check
         if self.ui is not None and hasattr(self.ears.microphone, "listeners"):
@@ -1287,90 +1311,89 @@ class Joel:
         import files
         threading.Thread(target=files.run_watcher, daemon=True).start()  # watched-folder rules
 
-        features.play_sound("startup")
-        time.sleep(0.8)
-        self.speak(self._greeting())
+    def _loop_step(self):
+        """One pass of the main loop: typed commands first, then listen once and handle what was heard."""
+        while not self.inbox.empty():  # typed commands first
+            typed = self.inbox.get()
+            print(f"(typed) {typed}")
+            CURRENT_SPEAKER["typed"] = True
+            self.emit("you", typed)
+            self.handle(typed)
+        if getattr(self, "translation", None):
+            self._translation_step()
+            return
+        if getattr(self, "mic_off", False):  # microphone switched off in the HUD menu: typing only
+            self.emit("state", "listening")
+            time.sleep(0.2)
+            return
+        self.emit("state", self._idle_state())
+        if self._using_wake_engine() and time.time() >= self.awake_until and not self.barge_audio:
+            self.wake_event.wait(0.25)  # nothing is transcribed until "Hey Joel" is heard
+            self.wake_event.clear()
+            return
+        self.wake_event.clear()
+        try:
+            prefix, self.barge_audio = self.barge_audio, b""
+            heard = self.ears.listen(timeout=1.5 if not prefix else 2, prefix=prefix)
+        except ConnectionError:
+            self.emit("state", "error")
+            self.speak("My speech recognition service is unreachable. Check the internet connection.")
+            time.sleep(5)
+            return
+        if not heard:
+            return
+        print(f"(heard) {heard}")
+        command = self.find_command(heard)
+        from_barge = bool(prefix)
+        if command is None and from_barge and self._is_own_echo(heard):
+            print("[echo] Ignored my own voice coming back through the mic.")
+            self.addressed_until = 0
+            return
+        # A barge-in without "Joel" must be a voice he knows - otherwise it's likely his own echo
+        without_name = command is None and (time.time() >= self.addressed_until or from_barge)
+        if command is None:
+            if time.time() >= self.awake_until:
+                return  # not talking to JOEL
+            command = re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", heard.lower())).strip(" .,")
+            if not command:
+                return
+        if not (self._using_wake_engine() and time.time() < self.addressed_until):
+            features.play_sound("wake")  # (the detector already chimed)
+        self.addressed_until = 0
+        self.emit("you", heard)
+        if command == "":
+            command = self._rest_of_command()
+            if command is None:
+                return
+        self.awake_until = 0
+        command = self._finish_sentence(command)
+        if not self._identify_speaker(require_known=without_name):
+            return
+        self.handle(command)
 
-        while self.running:
-            try:
-                while not self.inbox.empty():  # typed commands first
-                    typed = self.inbox.get()
-                    print(f"(typed) {typed}")
-                    CURRENT_SPEAKER["typed"] = True
-                    self.emit("you", typed)
-                    self.handle(typed)
-                if getattr(self, "translation", None):
-                    self._translation_step()
-                    continue
-                if getattr(self, "mic_off", False):  # microphone switched off in the HUD menu: typing only
-                    self.emit("state", "listening")
-                    time.sleep(0.2)
-                    continue
-                self.emit("state", self._idle_state())
-                if self._using_wake_engine() and time.time() >= self.awake_until and not self.barge_audio:
-                    self.wake_event.wait(0.25)  # nothing is transcribed until "Hey Joel" is heard
-                    self.wake_event.clear()
-                    continue
-                self.wake_event.clear()
-                try:
-                    prefix, self.barge_audio = self.barge_audio, b""
-                    heard = self.ears.listen(timeout=1.5 if not prefix else 2, prefix=prefix)
-                except ConnectionError:
-                    self.emit("state", "error")
-                    self.speak("My speech recognition service is unreachable. Check the internet connection.")
-                    time.sleep(5)
-                    continue
-                if not heard:
-                    continue
-                print(f"(heard) {heard}")
-                command = self.find_command(heard)
-                from_barge = bool(prefix)
-                if command is None and from_barge and self._is_own_echo(heard):
-                    print("[echo] Ignored my own voice coming back through the mic.")
-                    self.addressed_until = 0
-                    continue
-                # A barge-in without "Joel" must be a voice he knows - otherwise it's likely his own echo
-                without_name = command is None and (time.time() >= self.addressed_until or from_barge)
-                if command is None:
-                    if time.time() >= self.awake_until:
-                        continue  # not talking to JOEL
-                    command = re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", heard.lower())).strip(" .,")
-                    if not command:
-                        continue
-                if not (self._using_wake_engine() and time.time() < self.addressed_until):
-                    features.play_sound("wake")  # (the detector already chimed)
-                self.addressed_until = 0
-                self.emit("you", heard)
-                if command == "":
-                    # Just his name. The user is very likely still talking ("Joel... open YouTube"),
-                    # so don't talk over them: chime, turn green and keep listening without clearing
-                    # the microphone. (Pausing after his name is normal - it isn't a cut-off,
-                    # so it doesn't change how long he waits at the end of sentences.)
-                    self.emit("state", "awake")
-                    rest = self.ears.listen(timeout=4)
-                    if not rest:
-                        self.awake_until = time.time() + 6  # stay ready; no need to say "Joel" again
-                        continue
-                    print(f"(heard, continued) {rest}")
-                    again = self.find_command(rest)
-                    if again == "":  # just his name again - not a request
-                        self.awake_until = time.time() + 6
-                        continue
-                    self.emit("you", rest)
-                    command = again if again else re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", rest.lower())).strip(" .,")
-                    if not command:
-                        self.awake_until = time.time() + 6
-                        continue
-                self.awake_until = 0
-                command = self._finish_sentence(command)
-                if not self._identify_speaker(require_known=without_name):
-                    continue
-                self.handle(command)
-            except Exception:
-                traceback.print_exc()
-                self.emit("state", "error")
-                features.play_sound("error")
-                self.speak("Whoops, I hit a glitch there. Still running though.")
+    def _rest_of_command(self):
+        """Only his name was heard ("Joel..."): keep listening for the request itself.
+        Returns the command, or None if nothing usable followed (he then stays awake for a few seconds)."""
+        # Just his name. The user is very likely still talking ("Joel... open YouTube"),
+        # so don't talk over them: chime, turn green and keep listening without clearing
+        # the microphone. (Pausing after his name is normal - it isn't a cut-off,
+        # so it doesn't change how long he waits at the end of sentences.)
+        self.emit("state", "awake")
+        rest = self.ears.listen(timeout=4)
+        if not rest:
+            self.awake_until = time.time() + 6  # stay ready; no need to say "Joel" again
+            return None
+        print(f"(heard, continued) {rest}")
+        again = self.find_command(rest)
+        if again == "":  # just his name again - not a request
+            self.awake_until = time.time() + 6
+            return None
+        self.emit("you", rest)
+        command = again if again else re.sub(r"\s+", " ", re.sub(r"[^\w\s'%.,:-]", " ", rest.lower())).strip(" .,")
+        if not command:
+            self.awake_until = time.time() + 6
+            return None
+        return command
 
     def _finish_sentence(self, command):
         """If the user paused mid-sentence ("open my ..."), wait for the rest and learn their rhythm."""

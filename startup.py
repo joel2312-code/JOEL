@@ -11,6 +11,8 @@ import platform
 import subprocess
 from pathlib import Path
 
+import errlog
+
 BASE = Path(__file__).resolve().parent
 SYSTEM = platform.system()
 MAC_APP = Path.home() / "Applications" / "JOEL.app"
@@ -31,7 +33,8 @@ def is_enabled():
             out = subprocess.run(["osascript", "-e", 'tell application "System Events" to get the name of '
                                   'every login item'], capture_output=True, text=True, timeout=10).stdout
             return "JOEL" in [n.strip() for n in out.split(",")]
-        except Exception:
+        except Exception as _err:
+            errlog.note('startup.is_enabled', _err)
             return False
     return (Path.home() / ".config/autostart/joel.desktop").exists()
 

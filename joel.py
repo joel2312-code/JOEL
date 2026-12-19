@@ -839,32 +839,7 @@ class Joel:
         if action == "settings":
             self.emit("settings", dict(prefs.current(config), startup=_startup_enabled()))
         elif action == "settings_save":
-            values = dict(text or {})
-            if "START_AT_LOGIN" in values:
-                import startup
-                want = bool(values.pop("START_AT_LOGIN"))
-                if want != _startup_enabled():
-                    (startup.enable if want else startup.disable)()
-            changed = prefs.update(config, values)
-            self.emit("sys", "Settings saved." if changed else "Nothing changed.")
-            if {"CITY", "TEMPERATURE_UNIT"} & set(changed):
-                self.emit("info", {"city": config.CITY})
-                def refresh_weather():
-                    try:
-                        self.emit("info", {"weather": skills.weather_brief()})
-                    except Exception as error:
-                        print(f"[weather] {error}")
-                threading.Thread(target=refresh_weather, daemon=True).start()
-            if "WAKE_WORD" in changed:  # takes effect straight away - no restart needed
-                self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
-                self.emit("sys", f"Wake word is now \u201cHey {wake_name()}\u201d.")
-                if config.WAKE_ENGINE == "offline":
-                    self.emit("sys", "Note: the offline detector only knows its built-in phrase - set WAKE_ENGINE "
-                                     "to \"transcribe\" in config.py for a custom wake word.")
-            if "DAILY_TOKEN_BUDGET" in changed:
-                self.emit("info", self.brain_info())
-            if {"DESK_CLOCK_MINUTES", "CAMERA_ENABLED"} & set(changed):
-                self.emit("info", self.display_info())
+            self._hud_settings_save(text)
         elif action == "diagnostics":
             import diagnostics
             threading.Thread(target=lambda: self.emit("diagnostics", {
@@ -893,59 +868,17 @@ class Joel:
         elif action == "approvals":
             self.emit("approvals", safety.recent_approvals(60))
         elif action == "backup":
-            import maintenance
-            try:
-                path = maintenance.daily_backup(force=True)
-                self.emit("sys", f"Backed up to {path.parent}.")
-            except Exception as error:
-                self.emit("sys", f"Backup failed: {error}")
+            self._hud_backup()
         elif action == "open":
-            target = {"data": BASE / "data", "folder": BASE, "log": BASE / "joel.log",
-                      "backups": None}.get(str(text))
-            if text == "backups":
-                import maintenance
-                target = maintenance.backup_folder()
-            if target is not None:
-                import desktop
-                desktop.open_path(str(target))
+            self._hud_open(text)
         elif action == "setup_save":
             threading.Thread(target=self._setup_save, args=(dict(text or {}),), daemon=True).start()
         elif action == "setup_test":
             threading.Thread(target=self._setup_test, args=(dict(text or {}),), daemon=True).start()
         elif action == "focus":
-            import lifestyle
-            if text:
-                minutes = None
-                try:
-                    minutes = float(text) if not isinstance(text, bool) else None
-                except (TypeError, ValueError):
-                    pass
-                self.emit("sys", lifestyle.focus_on(minutes))
-            else:
-                said, held = lifestyle.focus_off()
-                if held:
-                    threading.Thread(target=self.speak, args=(said + " " + lifestyle.held_summary(held),),
-                                     daemon=True).start()
-                else:
-                    self.emit("sys", said)
-            self.emit("info", {"focus": lifestyle.focus_status()})
+            self._hud_focus(text)
         elif action in ("habit_check", "habit_undo", "habit_remove", "habit_add"):
-            import lifestyle
-            name = str(text or "").strip()
-            if not name:
-                return
-            if action in ("habit_check", "habit_add"):
-                before = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
-                result = lifestyle.habit_check_in(name)
-                after = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
-                milestone = any(v in lifestyle.MILESTONES and v != before.get(k) for k, v in after.items())
-                if milestone:
-                    threading.Thread(target=self.speak, args=(result,), daemon=True).start()
-                else:
-                    self.emit("sys", result)
-            else:
-                self.emit("sys", (lifestyle.habit_undo if action == "habit_undo" else lifestyle.habit_remove)(name))
-            self.emit("habits", lifestyle.habits_overview())
+            self._hud_habit(action, text)
         elif action == "memview":
             self.emit("memview", self.memory_view())
         elif action == "hist_del":
@@ -958,12 +891,103 @@ class Joel:
             self.emit("sys", features.clear_history())
             self.emit("memview", self.memory_view())
         elif action == "mem_wipe":
-            import memory
-            for _ in range(len(memory.facts())):
-                memory.delete(0)
-            self.emit("sys", "Done - I've forgotten every fact I'd saved about you.")
-            self.emit("memory", {"facts": memory.facts(), "suggestions": memory.suggestions()})
-            self.emit("memview", self.memory_view())
+            self._hud_mem_wipe()
+
+    def _hud_settings_save(self, text):
+        """Save the Settings panel and apply the changes that take effect straight away."""
+        values = dict(text or {})
+        if "START_AT_LOGIN" in values:
+            import startup
+            want = bool(values.pop("START_AT_LOGIN"))
+            if want != _startup_enabled():
+                (startup.enable if want else startup.disable)()
+        changed = prefs.update(config, values)
+        self.emit("sys", "Settings saved." if changed else "Nothing changed.")
+        if {"CITY", "TEMPERATURE_UNIT"} & set(changed):
+            self.emit("info", {"city": config.CITY})
+            def refresh_weather():
+                try:
+                    self.emit("info", {"weather": skills.weather_brief()})
+                except Exception as error:
+                    print(f"[weather] {error}")
+            threading.Thread(target=refresh_weather, daemon=True).start()
+        if "WAKE_WORD" in changed:  # takes effect straight away - no restart needed
+            self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
+            self.emit("sys", f"Wake word is now \u201cHey {wake_name()}\u201d.")
+            if config.WAKE_ENGINE == "offline":
+                self.emit("sys", "Note: the offline detector only knows its built-in phrase - set WAKE_ENGINE "
+                                 "to \"transcribe\" in config.py for a custom wake word.")
+        if "DAILY_TOKEN_BUDGET" in changed:
+            self.emit("info", self.brain_info())
+        if {"DESK_CLOCK_MINUTES", "CAMERA_ENABLED"} & set(changed):
+            self.emit("info", self.display_info())
+
+    def _hud_backup(self):
+        """Menu > Back up now."""
+        import maintenance
+        try:
+            path = maintenance.daily_backup(force=True)
+            self.emit("sys", f"Backed up to {path.parent}.")
+        except Exception as error:
+            self.emit("sys", f"Backup failed: {error}")
+
+    def _hud_open(self, text):
+        """Menu links that open JOEL's data folder, his folder, the log or the backups."""
+        target = {"data": BASE / "data", "folder": BASE, "log": BASE / "joel.log",
+                  "backups": None}.get(str(text))
+        if text == "backups":
+            import maintenance
+            target = maintenance.backup_folder()
+        if target is not None:
+            import desktop
+            desktop.open_path(str(target))
+
+    def _hud_focus(self, text):
+        """The focus switch: on (optionally for N minutes) or off, reading out anything held back."""
+        import lifestyle
+        if text:
+            minutes = None
+            try:
+                minutes = float(text) if not isinstance(text, bool) else None
+            except (TypeError, ValueError):
+                pass
+            self.emit("sys", lifestyle.focus_on(minutes))
+        else:
+            said, held = lifestyle.focus_off()
+            if held:
+                threading.Thread(target=self.speak, args=(said + " " + lifestyle.held_summary(held),),
+                                 daemon=True).start()
+            else:
+                self.emit("sys", said)
+        self.emit("info", {"focus": lifestyle.focus_status()})
+
+    def _hud_habit(self, action, text):
+        """Habit buttons: check in / add (spoken aloud on a streak milestone), undo or remove."""
+        import lifestyle
+        name = str(text or "").strip()
+        if not name:
+            return
+        if action in ("habit_check", "habit_add"):
+            before = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
+            result = lifestyle.habit_check_in(name)
+            after = {h["key"]: h["streak"] for h in lifestyle.habits_overview()}
+            milestone = any(v in lifestyle.MILESTONES and v != before.get(k) for k, v in after.items())
+            if milestone:
+                threading.Thread(target=self.speak, args=(result,), daemon=True).start()
+            else:
+                self.emit("sys", result)
+        else:
+            self.emit("sys", (lifestyle.habit_undo if action == "habit_undo" else lifestyle.habit_remove)(name))
+        self.emit("habits", lifestyle.habits_overview())
+
+    def _hud_mem_wipe(self):
+        """Forget every saved fact about the user (the Memory panel's wipe button)."""
+        import memory
+        for _ in range(len(memory.facts())):
+            memory.delete(0)
+        self.emit("sys", "Done - I've forgotten every fact I'd saved about you.")
+        self.emit("memory", {"facts": memory.facts(), "suggestions": memory.suggestions()})
+        self.emit("memview", self.memory_view())
 
     def set_camera_access(self, enabled):
         """Voice switch for the camera setting ('turn on the camera'). Saved like the Settings panel switch."""

@@ -131,7 +131,8 @@ def build_index():
         else:
             try:
                 text = read_text(path)
-            except Exception:
+            except Exception as _err:
+                errlog.note('extras.build_index', _err)
                 text = ""
             text = re.sub(r"\s+", " ", text).strip()[:200_000]
         fresh_cache[key] = text

@@ -210,11 +210,20 @@ def find_email_address(name):
 _draft = {}  # the last draft shown to the user, and which request it was made in
 
 
+def _clean_text(text):
+    """AI models sometimes send line breaks as the literal characters \\n: turn them back into real ones."""
+    text = (text or "").replace("\r\n", "\n").replace("\\r\\n", "\n")
+    text = text.replace("\\n", "\n").replace("\\t", "\t")
+    return text.strip()
+
+
 def send_email(to, subject, body, confirmed=False):
     """Send an email from Gmail. Always confirm with the user first."""
     to = (to or "").strip()
     if not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", to):
         return f"'{to}' isn't a full email address. Use find_email_address or ask the user for it."
+    subject = " ".join(_clean_text(subject).split())  # a subject is one line
+    body = _clean_text(body)
     import skills
     turn = getattr(skills, "TURN", 0)
     if confirmed and not (_draft.get("to", "").lower() == to.lower() and _draft.get("turn", turn) < turn):

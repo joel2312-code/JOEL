@@ -333,7 +333,8 @@ def _serve(joel, code):
                 s = stats_box["stats"]
                 s.update()
                 stats_box["data"] = {"cpu": s.cpu, "battery": s.battery, "charging": s.charging}
-            except Exception:
+            except Exception as _err:
+                errlog.note('companion._serve.state', _err)
                 stats_box["data"] = {}
         info = dict(getattr(joel, "last_info", {}) or {})
         brain = {}

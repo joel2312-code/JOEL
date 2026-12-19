@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/joel_logo.png" alt="JOEL logo" width="160">
+
 # J.O.E.L.
 
 ### A personal voice assistant for your computer — with a glowing Iron-Man-style HUD

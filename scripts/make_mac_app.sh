@@ -80,7 +80,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 # App icon from JOEL's own logo.
-PNG="$(./venv/bin/python -c 'import features; print(features.icon_files()[0])' 2>/dev/null)"
+PNG="assets/joel_logo.png"
+[ -f "$PNG" ] || PNG="$(./venv/bin/python -c 'import features; print(features.icon_files()[0])' 2>/dev/null)"
 if [ -f "$PNG" ]; then
   sips -s format icns "$PNG" --out "$APP/Contents/Resources/JOEL.icns" >/dev/null 2>&1
 fi

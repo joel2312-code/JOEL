@@ -267,7 +267,7 @@ def _serve(joel, code):
                 self._send(json.dumps({"name": "JOEL", "short_name": "JOEL", "display": "standalone",
                                        "background_color": "#0b0a17", "theme_color": "#0b0a17",
                                        "start_url": f"/?code={code}",
-                                       "icons": [{"src": "/icon.png", "sizes": "192x192", "type": "image/png"}]}),
+                                       "icons": [{"src": "/icon.png", "sizes": "256x256", "type": "image/png"}]}),
                            "application/manifest+json")
             else:
                 self._send(PAGE_FILE.read_text(encoding="utf-8"), "text/html")

@@ -79,7 +79,8 @@ def already_running():
     if platform.system() != "Windows":
         try:
             return macos.already_running(BASE / "data" / "joel.lock")
-        except Exception:
+        except Exception as _err:
+            errlog.note('joel.already_running', _err)
             return False
     import ctypes
     global _instance_mutex
@@ -1383,7 +1384,8 @@ class Joel:
         future = self._speaker_future
         try:
             name, score = future.result(timeout=3) if future else self.voiceid.identify(self.ears.last_audio_16k())
-        except Exception:
+        except Exception as _err:
+            errlog.note('joel.Joel._identify_speaker', _err)
             name, score = self.voiceid.identify(self.ears.last_audio_16k())
         CURRENT_SPEAKER["name"] = name
         print(f"[voiceid] speaker: {name or 'unknown'} (match {score:.2f})")
@@ -1528,7 +1530,8 @@ def _startup_enabled():
     try:
         import startup
         return startup.is_enabled()
-    except Exception:
+    except Exception as _err:
+        errlog.note('joel._startup_enabled', _err)
         return False
 
 

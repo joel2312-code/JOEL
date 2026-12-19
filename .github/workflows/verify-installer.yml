@@ -1,0 +1,52 @@
+name: Verify installer (temporary)
+on:
+  pull_request:
+jobs:
+  installer-py314:
+    name: Install JOEL.bat with Python 3.14 (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Pretend an old venv was made with an unsupported Python (broken venv)
+        shell: cmd
+        run: mkdir venv\Scripts && echo x> venv\Scripts\python.exe
+      - name: Run the real installer
+        shell: cmd
+        run: |
+          py -0
+          call "Install JOEL.bat" < NUL
+          exit /b 0
+      - name: Import each part on its own
+        shell: cmd
+        run: |
+          venv\Scripts\python.exe -c "import sys; print(sys.version)"
+          for %%M in (numpy onnxruntime tokenizers miniaudio sounddevice speech_recognition edge_tts pystray PIL docx openpyxl pypdf icalendar recurring_ical_events qrcode huggingface_hub certifi pyttsx3 uiautomation comtypes) do (
+            venv\Scripts\python.exe -c "import %%M" >nul 2>&1 && echo OK      %%M || echo FAILED  %%M
+          )
+          exit /b 0
+      - name: Details for onnxruntime
+        shell: cmd
+        run: |
+          venv\Scripts\python.exe -X faulthandler -c "import onnxruntime as o; print(o.__version__, o.get_available_providers())"
+          exit /b 0
+      - name: JOEL's speech detector (uses onnxruntime) and modules
+        shell: cmd
+        run: |
+          venv\Scripts\python.exe -X faulthandler -c "import sys; sys.path[:0]=['app','.']; import speech_detector; print('speech_detector OK')"
+          venv\Scripts\python.exe -c "import sys; sys.path[:0]=['app','.']; import config, errlog, safety, brain, features, extras, skills, desktop, hud_web, companion; print('JOEL modules load OK')"
+          exit /b 0
+  py315-has-no-onnxruntime:
+    name: Python 3.15 really lacks onnxruntime (expected to fail install)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          allow-prereleases: true
+      - shell: cmd
+        run: |
+          python --version
+          python -m pip install onnxruntime && (echo UNEXPECTED: onnxruntime installed on 3.15 & exit /b 1) || (echo As expected: no onnxruntime for Python 3.15 & exit /b 0)

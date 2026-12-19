@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT / "app"), str(ROOT)]  # code in app/, config.py in the JOEL folder
 
 TEXT_SUFFIXES = {".py", ".md", ".txt", ".bat", ".sh", ".command", ".html", ".yml", ".yaml", ".toml", ".example"}
 SKIP_DIRS = {"venv", ".venv", "__pycache__", ".git", "data"}

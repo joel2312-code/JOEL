@@ -36,7 +36,7 @@ import errlog
 import features
 
 PAGE_FILE = Path(__file__).resolve().parent / "companion.html"   # the phone page (edit it like any web page)
-ICON_FILE = Path(__file__).resolve().parent / "data" / "joel.png"
+ICON_FILE = Path(__file__).resolve().parent.parent / "data" / "joel.png"
 PRESET_COLOURS = {"violet": "#9b8aff", "arc": "#38c6ff", "iron": "#ff5a45", "frost": "#cfe9ff", "matrix": "#2bff88",
                   "stealth": "#a48bff"}
 VOICE_TEXT_LIMIT = 1500

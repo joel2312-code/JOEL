@@ -27,7 +27,7 @@ import macos
 
 SYSTEM = platform.system()
 IS_MAC = SYSTEM == "Darwin"
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 DATA = BASE / "data"
 DATA.mkdir(exist_ok=True)
 NO_WINDOW = 0x08000000 if SYSTEM == "Windows" else 0

@@ -10,7 +10,7 @@ import re
 import threading
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 FILE = BASE / "data" / "settings.json"
 _lock = threading.Lock()
 

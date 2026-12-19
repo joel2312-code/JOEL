@@ -1,7 +1,11 @@
 """
-JOEL extras: reminders & timers that survive restarts, long-term memory, web answers,
-the morning briefing, screenshots, dictation, sounds and the desktop shortcut/icon.
+JOEL's core helpers, used all over the code: reminders & timers that survive restarts, long-term
+memory, web answers, the morning briefing, screenshots, dictation, sounds and the desktop shortcut/icon,
+plus the conversation history, token counts and saved settings.
 Everything is stored in the data folder next to this file.
+
+(Not to be confused with extras.py - the larger "do something for the user" actions - or skills.py,
+which lists every action the AI may call.)
 """
 
 import ctypes
@@ -232,7 +236,8 @@ def web_answer(question):
     try:
         import brain  # imported here: brain.py imports this module
         available = brain.groq_models()
-    except Exception:
+    except Exception as _err:
+        errlog.note('features.web_answer', _err)
         available = []
     models = [m for m in ("groq/compound", "groq/compound-mini") if not available or m in available]
     if not models:
@@ -261,7 +266,8 @@ def daily_briefing():
     parts = [f"It's {now.strftime('%A %d %B')}, {now.strftime('%I:%M %p').lstrip('0')}."]
     try:
         parts.append("Weather: " + skills.get_weather())
-    except Exception:
+    except Exception as _err:
+        errlog.note('features.daily_briefing', _err)
         parts.append("Weather unavailable.")
     import accounts
     if os.environ.get("OUTLOOK_CALENDAR_ICS", "").strip():
@@ -849,7 +855,8 @@ def get_selected_text():
     from desktop import hotkey
     try:
         previous = _clipboard_get()
-    except Exception:
+    except Exception as _err:
+        errlog.note('features.get_selected_text', _err)
         previous = None
     marker = f"__joel_{uuid.uuid4().hex}__"
     try:
@@ -996,7 +1003,8 @@ def _capture_windows(rect=None):
     user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
     try:  # capture at real pixel size on high-DPI screens
         old_context = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
-    except Exception:
+    except Exception as _err:
+        errlog.note('features._capture_windows', _err)
         old_context = None
     try:
         if rect is None:  # main monitor
@@ -1076,7 +1084,8 @@ def screen_image(scope="window"):
             box = wintypes.RECT()
             try:
                 ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(box), ctypes.sizeof(box))
-            except Exception:
+            except Exception as _err:
+                errlog.note('features.screen_image', _err)
                 ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(box))
             if box.right - box.left > 200 and box.bottom - box.top > 150:
                 rect = (max(0, box.left), max(0, box.top), box.right, box.bottom)
@@ -1122,7 +1131,8 @@ def _vision_candidates():
         try:
             import brain  # imported here: brain.py imports this module
             available = brain.groq_models()
-        except Exception:
+        except Exception as _err:
+            errlog.note('features._vision_candidates', _err)
             available = []
         models = [m for m in VISION_PREFERENCE if m in available] + \
                  [m for m in available if ("vision" in m or "llama-4" in m) and m not in VISION_PREFERENCE]

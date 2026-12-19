@@ -217,7 +217,8 @@ def _front_window_title(pid):
         return _system_events(f"tell (first application process whose unix id is {int(pid)})\n"
                               "if (count of windows) is 0 then return \"\"\n"
                               "return name of front window\nend tell", timeout=6) or ""
-    except Exception:
+    except Exception as _err:
+        errlog.note('macos._front_window_title', _err)
         return ""
 
 
@@ -272,7 +273,8 @@ def screen_bounds():
         left, top, right, bottom = [int(float(v)) for v in
                                     osa('tell application "Finder" to get bounds of window of desktop').split(",")]
         return left, top + 25, right, bottom  # leave room for the menu bar
-    except Exception:
+    except Exception as _err:
+        errlog.note('macos.screen_bounds', _err)
         return 0, 25, 1440, 900
 
 
@@ -351,7 +353,8 @@ def window_rect(handle):
                              "((item 1 of s) as text) & \",\" & ((item 2 of s) as text)", timeout=6)
         x, y, w, h = [int(float(v)) for v in out.split(",")]
         return (x, y, w, h) if w > 200 and h > 150 else None
-    except Exception:
+    except Exception as _err:
+        errlog.note('macos.window_rect', _err)
         return None
 
 
@@ -397,7 +400,8 @@ def open_app(path_or_name):
 def app_running(name):
     try:
         return osa(f'application {quote(name)} is running', timeout=5) == "true"
-    except Exception:
+    except Exception as _err:
+        errlog.note('macos.app_running', _err)
         return False
 
 
@@ -428,7 +432,8 @@ def screen_recording_allowed(ask=True):
             cg.CGRequestScreenCaptureAccess.restype = ctypes.c_bool
             cg.CGRequestScreenCaptureAccess()
         return False
-    except Exception:
+    except Exception as _err:
+        errlog.note('macos.screen_recording_allowed', _err)
         return True  # older macOS or the check isn't available: just try
 
 
@@ -530,7 +535,8 @@ def memory_percent():
         total = sysctl_int("hw.memsize")
         used = (max(0, internal - purgeable) + wired + compressed) * page
         return max(0.0, min(100.0, 100.0 * used / total))
-    except Exception:
+    except Exception as _err:
+        errlog.note('macos.memory_percent', _err)
         out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
         page = int((re.search(r"page size of (\d+)", out) or [0, 4096])[1])
         pages = {k.strip(): int(v.strip(" .")) for k, v in re.findall(r"^([^:]+):\s+([\d.]+)$", out, re.M)}
@@ -633,7 +639,8 @@ _pending_power = {"timer": None, "action": None}
 def lock_screen():
     try:
         press(["ctrl", "cmd", "q"])
-    except Exception:
+    except Exception as _err:
+        errlog.note('macos.lock_screen', _err)
         subprocess.run(["pmset", "displaysleepnow"])
 
 

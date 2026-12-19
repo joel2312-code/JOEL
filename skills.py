@@ -286,7 +286,8 @@ def system_status():
     if SYSTEM == "Darwin":
         try:
             percent, charging = macos.battery()
-        except Exception:
+        except Exception as _err:
+            errlog.note('skills.system_status', _err)
             return "Battery information unavailable."
         if percent is None:
             return "No battery detected; running on mains power."

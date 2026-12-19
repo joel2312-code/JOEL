@@ -21,6 +21,8 @@ import re
 import threading
 from pathlib import Path
 
+import errlog
+
 BASE = Path(__file__).resolve().parent
 LOG = BASE / "data" / "approvals.jsonl"
 SYSTEM = platform.system()
@@ -201,7 +203,8 @@ def front_app_title():
     try:
         import desktop
         return desktop.active_window_title()
-    except Exception:
+    except Exception as _err:
+        errlog.note('safety.front_app_title', _err)
         return ""
 
 

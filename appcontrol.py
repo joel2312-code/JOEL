@@ -12,6 +12,8 @@ risky buttons (Send, Delete, Buy...), and asks once per session before reading M
 import platform
 import re
 
+import errlog
+
 SYSTEM = platform.system()
 ROLES = {"AXButton": "button", "AXCheckBox": "checkbox", "AXRadioButton": "option", "AXPopUpButton": "menu button",
          "AXMenuButton": "menu button", "AXTextField": "text field", "AXTextArea": "text area", "AXLink": "link",
@@ -165,7 +167,8 @@ def _win_walk(handle, limit=120):
 def _win_value(control):
     try:
         return control.GetValuePattern().Value[:80]
-    except Exception:
+    except Exception as _err:
+        errlog.note('appcontrol._win_value', _err)
         return ""
 
 
@@ -203,7 +206,8 @@ def app_click(name):
                 control = matches[0]
                 try:
                     control.GetInvokePattern().Invoke()
-                except Exception:
+                except Exception as _err:
+                    errlog.note('appcontrol.app_click', _err)
                     control.Click(simulateMove=False)
         else:
             return "Controlling other apps isn't supported on this system yet."
@@ -230,7 +234,8 @@ def app_menu(path):
                     return f"I couldn't find the menu item '{part}'."
                 try:
                     item.GetExpandCollapsePattern().Expand()
-                except Exception:
+                except Exception as _err:
+                    errlog.note('appcontrol.app_menu', _err)
                     item.Click(simulateMove=False)
         else:
             return "Controlling other apps isn't supported on this system yet."

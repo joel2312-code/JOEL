@@ -649,7 +649,8 @@ def active_window_title():
         try:
             handle, app = macos.user_window()
             return (f"{handle[1]} - {app}" if handle[1] else app) if handle else ""
-        except Exception:
+        except Exception as _err:
+            errlog.note('desktop.active_window_title', _err)
             return ""
     if SYSTEM != "Windows":
         return ""
@@ -672,7 +673,8 @@ def active_window_handle():
         try:
             handle, app = macos.user_window()
             return (handle, (f"{handle[1]} - {app}" if handle[1] else app)) if handle else (None, "")
-        except Exception:
+        except Exception as _err:
+            errlog.note('desktop.active_window_handle', _err)
             return None, ""
     if SYSTEM != "Windows":
         return None, ""

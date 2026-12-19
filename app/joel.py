@@ -22,8 +22,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
-sys.path.insert(0, str(BASE))
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
+APP = Path(__file__).resolve().parent
+# config.py lives in the JOEL folder, the code in app/. app/ comes first so a stray old copy of a code
+# file left in the JOEL folder can never be loaded instead of the real one.
+sys.path[:0] = [str(APP), str(BASE)]
 import errlog  # noqa: E402
 import macos  # noqa: E402
 

@@ -22,7 +22,7 @@ import features
 import safety
 import skills
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 SYSTEM = platform.system()
 
 

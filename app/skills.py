@@ -29,7 +29,7 @@ import accounts
 import extras
 import macos
 
-NOTES_FILE = Path(__file__).resolve().parent / "notes.txt"
+NOTES_FILE = Path(__file__).resolve().parent.parent / "notes.txt"
 SYSTEM = platform.system()  # "Windows", "Darwin" (Mac) or "Linux"
 
 _speak = print  # replaced by JOEL's real voice at start-up

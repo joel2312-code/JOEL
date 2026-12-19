@@ -22,7 +22,7 @@ from pathlib import Path
 import errlog
 import config
 
-DATA = Path(__file__).resolve().parent / "data"
+DATA = Path(__file__).resolve().parent.parent / "data"
 _lock = threading.RLock()
 
 

@@ -24,7 +24,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 PAGE = BASE / "hud_web" / "index.html"
 HUD_PORT = 47821  # fixed, so the HUD window's saved layout survives restarts
 PROFILE = BASE / "data" / "hud_browser"  # separate browser profile, so it never touches your normal browser

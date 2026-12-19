@@ -233,132 +233,174 @@ CLEAR_HISTORY = re.compile(r"\b(clear|delete|wipe|erase|forget|remove)\b.*\b(his
 NOT_CHAT_HISTORY = re.compile(r"\b(browser|browsing|chrome|edge|youtube|google|search history|download|clipboard)\b", re.I)
 
 
-def quick_command(command):
-    """Handle everyday commands instantly without asking the AI. Returns a reply, or None."""
-    import desktop
+NO_MATCH = object()  # a quick-command helper returns this when the phrase isn't one of its commands
+
+
+def _normalise_command(command):
+    """Lower-case the command and strip filler ("hey", "can you", "please", "thanks"...)."""
     c = re.sub(r"[^\w\s':]", " ", command.lower())
     c = re.sub(r"^(hey |ok |okay |yo )", "", c.strip())
     c = re.sub(r"^((can|could|would) you |please |just |now )+", "", c)
     c = re.sub(r"\s+(please|for me|now|thanks|thank you)$", "", c).strip()
-    c = re.sub(r"\s+", " ", c)
+    return re.sub(r"\s+", " ", c)
+
+
+def _quick_clock(c, now):
+    """Time, date and the stopwatch."""
+    if re.fullmatch(r"(what('s| is) the )?time( is it)?( now| right now)?|what time is it( now)?|tell me the time", c):
+        return f"It's {now.strftime('%I:%M %p').lstrip('0')}."
+    if re.fullmatch(r"(what('s| is) )?(the )?(date|day)( is it)?( today)?|what('s| is) today('s date)?", c):
+        return f"It's {now.strftime('%A, %d %B').replace(' 0', ' ')}."
+    if re.fullmatch(r"start (a |the )?stopwatch", c):
+        return features.stopwatch("start")
+    if re.fullmatch(r"stop (the )?stopwatch", c):
+        return features.stopwatch("stop")
+    return NO_MATCH
+
+
+def _quick_open(c, now):
+    """"open X": a known website or a Start-menu app. None means "let the AI handle it" (files, folders...)."""
+    import desktop
+    m = re.fullmatch(r"(open|go to|launch|start|pull up) (up )?(the )?(.+?)( app| website| site)?", c)
+    if m and re.search(r"\b(timer|stopwatch|focus|session|reminder)\b", m.group(4)):
+        m = None  # "start a timer" etc. isn't an app
+    if m:
+        target = m.group(4).strip()
+        if target in QUICK_SITES:
+            skills.open_website(QUICK_SITES[target])
+            return random.choice(["Opening it now.", "On screen now.", "Done!"])
+        launched = desktop.launch_start_app(target) if platform.system() in ("Windows", "Darwin") and \
+            not re.search(r"\b(my|file|folder|document|essay|latest|download|the)\b", target) else None
+        if launched:
+            return random.choice(["Opening it now.", f"{launched[len('Launched '):].rstrip('.')} is opening.", "Done!"])
+        return None  # files, folders etc. - let the AI work it out
+    return NO_MATCH
+
+
+def _quick_controls(c, now):
+    """Volume, media keys, browser tabs, lock, screenshot and show-desktop."""
+    import desktop
+    if re.fullmatch(r"(turn (it|the volume|the sound) up|volume up|louder|turn up the volume|increase the volume)", c):
+        skills.change_volume("up")
+        return "Turned it up."
+    if re.fullmatch(r"(turn (it|the volume|the sound) down|volume down|quieter|turn down the volume|lower the volume)", c):
+        skills.change_volume("down")
+        return "Turned it down."
+    if re.fullmatch(r"(mute|unmute)( the)?( sound| volume| audio)?", c):
+        skills.change_volume("mute")
+        return "Muted." if c.startswith("mute") else "Unmuted."
+    if re.fullmatch(r"(pause|resume|play|unpause)( the)?( music| song| video| it)?", c):
+        skills.media_control("play_pause")
+        return "Paused." if c.startswith("pause") else "Done!"
+    if re.fullmatch(r"(next|skip)( this)?( song| track| video)?|play the next (song|track)", c):
+        skills.media_control("next")
+        return "Skipping."
+    if re.fullmatch(r"(previous|last|go back a)( song| track| video)?|play the previous (song|track)", c):
+        skills.media_control("previous")
+        return "Going back a track."
+    if re.fullmatch(r"(open a )?new tab|open( a)? tab", c):
+        desktop.browser_tab("new")
+        return "New tab."
+    if re.fullmatch(r"close (this|the|that)( browser)? tab", c):
+        desktop.browser_tab("close")
+        return "Tab closed."
+    if re.fullmatch(r"(go to the )?next tab|switch tab", c):
+        desktop.browser_tab("next")
+        return "Next tab."
+    if re.fullmatch(r"(go to the )?previous tab|go back a tab|last tab", c):
+        desktop.browser_tab("previous")
+        return "Previous tab."
+    if re.fullmatch(r"reopen (the |that |my )?(last |closed )*tab( i closed)?", c):
+        desktop.browser_tab("reopen")
+        return "Reopened it."
+    if re.fullmatch(r"lock (my |the )?(computer|laptop|pc|screen)", c):
+        skills.lock_computer()
+        return "Locked."
+    if re.fullmatch(r"(take a |grab a )?screenshot", c):
+        features.take_screenshot()
+        return "Got the screenshot."
+    if re.fullmatch(r"(show( me)? the desktop|minimi[sz]e everything|hide everything)", c):
+        desktop.window_action("", "show_desktop")
+        return "Here's the desktop."
+    return NO_MATCH
+
+
+def _quick_shortcuts(c, now):
+    # ---- the HUD's shortcut buttons (and the same phrases spoken) - always handled directly,
+    #      so they work the same every time and don't depend on the AI choosing the right tool
+    if re.fullmatch(r"(good )?morning( joel)?|(give me |read me |what's |whats )?(my |the |today's )?"
+                    r"(daily |morning )?briefing", c):
+        hour = now.hour
+        greeting = "Good morning!" if hour < 12 else "Good afternoon!" if hour < 18 else "Good evening!"
+        return f"{greeting} Here's your briefing. " + features.daily_briefing()
+    if re.fullmatch(r"what('s| is|s) on (my |the )?screen( right now)?|what am i looking at|"
+                    r"(describe|look at|read) (my |the )?screen", c):
+        return features.look_at_screen("What's on the screen?", "window")
+    m = re.fullmatch(r"(start |begin )?(a |the )?(focus|study|pomodoro)( session| timer| mode)?( for)? "
+                     r"(?P<a>\d+|five|ten|fifteen|twenty|twenty five|thirty|forty five|sixty) ?(minutes?|mins?)"
+                     r"( focus| session| of focus)?|(start |begin )?(a |an )?(?P<b>\d+) ?(minutes?|mins?) "
+                     r"(focus|study|pomodoro)( session| timer)?", c)
+    if m:
+        words = {"five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25, "thirty": 30,
+                 "forty five": 45, "sixty": 60}
+        amount = m.group("a") or m.group("b")
+        minutes = float(words.get(amount, amount))
+        task = "study" if re.search(r"\bstudy\b", c) else ""
+        return features.start_focus(minutes, task)
+    if re.fullmatch(r"(start |begin )?(a |the )?(focus|pomodoro)( session| timer)?", c):
+        return features.start_focus(25)
+    if re.fullmatch(r"((what|how)('s| is|s) )?(the )?weather( like)?( today| now| right now| outside| in "
+                    + re.escape(config.CITY.lower()) + r")?", c):
+        return skills.get_weather()
+    if re.fullmatch(r"(what('s| is|s) )?(the )?(latest |top |today's )?(news|headlines|news headlines)"
+                    r"( today| right now)?|what('s| is|s) happening in the world", c):
+        return extras.news_headlines(5)
+    if re.fullmatch(r"((list|show|read|tell)( me)?|what are|check) (all )?(my |the )?(reminders|timers|reminders and timers)"
+                    r"|(my |any )?reminders|do i have any reminders", c):
+        return features.list_reminders()
+    return NO_MATCH
+
+
+def _quick_chance_and_timers(c, now):
+    """Coin flips, dice and "set a timer for 5 minutes"."""
+    if re.fullmatch(r"(flip|toss) a coin|heads or tails", c):
+        return features.random_choice("coin")
+    if re.fullmatch(r"roll (a )?(die|dice)", c):
+        return features.random_choice("dice")
+    m = re.fullmatch(r"(set (a |an )?)?(timer|alarm) (for )?(\d+(?:\.\d+)?|a|an|one|two|three|five|ten|fifteen|twenty|thirty) "
+                     r"(seconds?|secs?|minutes?|mins?|hours?)( timer)?( for (the )?(.+))?", c) or \
+        re.fullmatch(r"set (a |an )?(\d+(?:\.\d+)?|one|two|three|five|ten|fifteen|twenty|thirty) "
+                     r"(seconds?|secs?|minutes?|mins?|hours?) timer( for (the )?(.+))?", c)
+    if m:
+        groups = [g for g in m.groups()]
+        words = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10, "fifteen": 15,
+                 "twenty": 20, "thirty": 30}
+        amount_text = next(g for g in groups if g and (g.replace(".", "").isdigit() or g in words))
+        unit = next(g for g in groups if g and re.fullmatch(r"(seconds?|secs?|minutes?|mins?|hours?)", g))
+        amount = float(words.get(amount_text, amount_text) if amount_text in words else amount_text)
+        minutes = amount / 60 if unit.startswith("s") else amount * 60 if unit.startswith("h") else amount
+        label = groups[-1] or "timer"
+        features.set_timer(minutes, label)
+        base = "second" if unit.startswith("s") else "hour" if unit.startswith("h") else "minute"
+        return f"Timer set for {amount:g} {base}{'s' if amount != 1 else ''}" + \
+            (f" for {label}." if label != "timer" else ".")
+    return NO_MATCH
+
+
+QUICK_STEPS = (_quick_clock, _quick_open, _quick_controls, _quick_shortcuts, _quick_chance_and_timers)
+
+
+def quick_command(command):
+    """Handle everyday commands instantly without asking the AI. Returns a reply, or None.
+    Each helper in QUICK_STEPS checks its own phrases, in this order; the first one that recognises
+    the command answers it."""
+    c = _normalise_command(command)
     now = datetime.datetime.now()
     try:
-        if re.fullmatch(r"(what('s| is) the )?time( is it)?( now| right now)?|what time is it( now)?|tell me the time", c):
-            return f"It's {now.strftime('%I:%M %p').lstrip('0')}."
-        if re.fullmatch(r"(what('s| is) )?(the )?(date|day)( is it)?( today)?|what('s| is) today('s date)?", c):
-            return f"It's {now.strftime('%A, %d %B').replace(' 0', ' ')}."
-        if re.fullmatch(r"start (a |the )?stopwatch", c):
-            return features.stopwatch("start")
-        if re.fullmatch(r"stop (the )?stopwatch", c):
-            return features.stopwatch("stop")
-        m = re.fullmatch(r"(open|go to|launch|start|pull up) (up )?(the )?(.+?)( app| website| site)?", c)
-        if m and re.search(r"\b(timer|stopwatch|focus|session|reminder)\b", m.group(4)):
-            m = None  # "start a timer" etc. isn't an app
-        if m:
-            target = m.group(4).strip()
-            if target in QUICK_SITES:
-                skills.open_website(QUICK_SITES[target])
-                return random.choice(["Opening it now.", "On screen now.", "Done!"])
-            launched = desktop.launch_start_app(target) if platform.system() in ("Windows", "Darwin") and \
-                not re.search(r"\b(my|file|folder|document|essay|latest|download|the)\b", target) else None
-            if launched:
-                return random.choice(["Opening it now.", f"{launched[len('Launched '):].rstrip('.')} is opening.", "Done!"])
-            return None  # files, folders etc. - let the AI work it out
-        if re.fullmatch(r"(turn (it|the volume|the sound) up|volume up|louder|turn up the volume|increase the volume)", c):
-            skills.change_volume("up")
-            return "Turned it up."
-        if re.fullmatch(r"(turn (it|the volume|the sound) down|volume down|quieter|turn down the volume|lower the volume)", c):
-            skills.change_volume("down")
-            return "Turned it down."
-        if re.fullmatch(r"(mute|unmute)( the)?( sound| volume| audio)?", c):
-            skills.change_volume("mute")
-            return "Muted." if c.startswith("mute") else "Unmuted."
-        if re.fullmatch(r"(pause|resume|play|unpause)( the)?( music| song| video| it)?", c):
-            skills.media_control("play_pause")
-            return "Paused." if c.startswith("pause") else "Done!"
-        if re.fullmatch(r"(next|skip)( this)?( song| track| video)?|play the next (song|track)", c):
-            skills.media_control("next")
-            return "Skipping."
-        if re.fullmatch(r"(previous|last|go back a)( song| track| video)?|play the previous (song|track)", c):
-            skills.media_control("previous")
-            return "Going back a track."
-        if re.fullmatch(r"(open a )?new tab|open( a)? tab", c):
-            desktop.browser_tab("new")
-            return "New tab."
-        if re.fullmatch(r"close (this|the|that)( browser)? tab", c):
-            desktop.browser_tab("close")
-            return "Tab closed."
-        if re.fullmatch(r"(go to the )?next tab|switch tab", c):
-            desktop.browser_tab("next")
-            return "Next tab."
-        if re.fullmatch(r"(go to the )?previous tab|go back a tab|last tab", c):
-            desktop.browser_tab("previous")
-            return "Previous tab."
-        if re.fullmatch(r"reopen (the |that |my )?(last |closed )*tab( i closed)?", c):
-            desktop.browser_tab("reopen")
-            return "Reopened it."
-        if re.fullmatch(r"lock (my |the )?(computer|laptop|pc|screen)", c):
-            skills.lock_computer()
-            return "Locked."
-        if re.fullmatch(r"(take a |grab a )?screenshot", c):
-            features.take_screenshot()
-            return "Got the screenshot."
-        if re.fullmatch(r"(show( me)? the desktop|minimi[sz]e everything|hide everything)", c):
-            desktop.window_action("", "show_desktop")
-            return "Here's the desktop."
-        # ---- the HUD's shortcut buttons (and the same phrases spoken) - always handled directly,
-        #      so they work the same every time and don't depend on the AI choosing the right tool
-        if re.fullmatch(r"(good )?morning( joel)?|(give me |read me |what's |whats )?(my |the |today's )?"
-                        r"(daily |morning )?briefing", c):
-            hour = now.hour
-            greeting = "Good morning!" if hour < 12 else "Good afternoon!" if hour < 18 else "Good evening!"
-            return f"{greeting} Here's your briefing. " + features.daily_briefing()
-        if re.fullmatch(r"what('s| is|s) on (my |the )?screen( right now)?|what am i looking at|"
-                        r"(describe|look at|read) (my |the )?screen", c):
-            return features.look_at_screen("What's on the screen?", "window")
-        m = re.fullmatch(r"(start |begin )?(a |the )?(focus|study|pomodoro)( session| timer| mode)?( for)? "
-                         r"(?P<a>\d+|five|ten|fifteen|twenty|twenty five|thirty|forty five|sixty) ?(minutes?|mins?)"
-                         r"( focus| session| of focus)?|(start |begin )?(a |an )?(?P<b>\d+) ?(minutes?|mins?) "
-                         r"(focus|study|pomodoro)( session| timer)?", c)
-        if m:
-            words = {"five": 5, "ten": 10, "fifteen": 15, "twenty": 20, "twenty five": 25, "thirty": 30,
-                     "forty five": 45, "sixty": 60}
-            amount = m.group("a") or m.group("b")
-            minutes = float(words.get(amount, amount))
-            task = "study" if re.search(r"\bstudy\b", c) else ""
-            return features.start_focus(minutes, task)
-        if re.fullmatch(r"(start |begin )?(a |the )?(focus|pomodoro)( session| timer)?", c):
-            return features.start_focus(25)
-        if re.fullmatch(r"((what|how)('s| is|s) )?(the )?weather( like)?( today| now| right now| outside| in "
-                        + re.escape(config.CITY.lower()) + r")?", c):
-            return skills.get_weather()
-        if re.fullmatch(r"(what('s| is|s) )?(the )?(latest |top |today's )?(news|headlines|news headlines)"
-                        r"( today| right now)?|what('s| is|s) happening in the world", c):
-            return extras.news_headlines(5)
-        if re.fullmatch(r"((list|show|read|tell)( me)?|what are|check) (all )?(my |the )?(reminders|timers|reminders and timers)"
-                        r"|(my |any )?reminders|do i have any reminders", c):
-            return features.list_reminders()
-        if re.fullmatch(r"(flip|toss) a coin|heads or tails", c):
-            return features.random_choice("coin")
-        if re.fullmatch(r"roll (a )?(die|dice)", c):
-            return features.random_choice("dice")
-        m = re.fullmatch(r"(set (a |an )?)?(timer|alarm) (for )?(\d+(?:\.\d+)?|a|an|one|two|three|five|ten|fifteen|twenty|thirty) "
-                         r"(seconds?|secs?|minutes?|mins?|hours?)( timer)?( for (the )?(.+))?", c) or \
-            re.fullmatch(r"set (a |an )?(\d+(?:\.\d+)?|one|two|three|five|ten|fifteen|twenty|thirty) "
-                         r"(seconds?|secs?|minutes?|mins?|hours?) timer( for (the )?(.+))?", c)
-        if m:
-            groups = [g for g in m.groups()]
-            words = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10, "fifteen": 15,
-                     "twenty": 20, "thirty": 30}
-            amount_text = next(g for g in groups if g and (g.replace(".", "").isdigit() or g in words))
-            unit = next(g for g in groups if g and re.fullmatch(r"(seconds?|secs?|minutes?|mins?|hours?)", g))
-            amount = float(words.get(amount_text, amount_text) if amount_text in words else amount_text)
-            minutes = amount / 60 if unit.startswith("s") else amount * 60 if unit.startswith("h") else amount
-            label = groups[-1] or "timer"
-            features.set_timer(minutes, label)
-            base = "second" if unit.startswith("s") else "hour" if unit.startswith("h") else "minute"
-            return f"Timer set for {amount:g} {base}{'s' if amount != 1 else ''}" + \
-                (f" for {label}." if label != "timer" else ".")
+        for step in QUICK_STEPS:
+            reply = step(c, now)
+            if reply is not NO_MATCH:
+                return reply
     except Exception as error:
         print(f"[quick] {error}")
         return None

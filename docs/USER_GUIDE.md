@@ -25,7 +25,7 @@ becomes more patient; if you speak in quick, complete sentences he replies faste
 - **Notes** (right): click the header to open it, **+** to add a note. Notes you dictate ("Joel, take a note…") appear here too.
 - **Systems**: click **Brain** to switch AI provider (or back to Automatic) and see how fast he answered;
   **Show QR** lets you control JOEL from your phone on the same Wi-Fi; **Tokens** is today's usage.
-- **Menu** (bottom right): change his colour, plus shortcuts like the morning briefing and Mini mode.
+- **Menu** (bottom right): switch his voice, mic and focus mode on or off, change his colour, and find the morning briefing, settings and more.
 
 ## New things to try
 - *"Find my quote PDF and move it to Documents"* · *"Rename it to Homag quote"* · *"Undo that"*
@@ -38,7 +38,7 @@ becomes more patient; if you speak in quick, complete sentences he replies faste
 
 ## Staying safe
 Anything risky shows a pop-up — **Allow** or **Don't Allow** (the default; no answer in a minute counts as no).
-Menu › **Approvals log** lists every answer. JOEL never types or saves passwords, card or account numbers.
+Menu › Behind the scenes › **Approvals history** lists every answer. JOEL never types or saves passwords, card or account numbers.
 
 ## The tray / menu-bar icon
 JOEL's icon (Windows: bottom-right tray, Mac: top menu bar) can restart him, open his log, switch

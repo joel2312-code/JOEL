@@ -343,7 +343,44 @@ select.field { appearance: auto; }
 .test-row small { display: block; color: var(--muted); font: 10.5px var(--mono); }
 .test-row .res { font: 11px var(--mono); color: var(--muted); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .test-row .res.ok { color: #6ee7a8; } .test-row .res.bad { color: var(--danger); }
-.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+/* main menu */
+.menu-pop { width: 300px; padding: 10px; max-height: calc(100vh - 16px); overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), 0.35) transparent; }
+.menu-hello { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px 10px; }
+.menu-hello b { font: 600 15px var(--display, var(--sans)); color: var(--text); }
+.menu-hello span { font-size: 11.5px; color: var(--muted); }
+.menu-toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.tgl {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 4px 8px; border-radius: 10px; cursor: pointer;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); color: var(--muted); font-size: 11px;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.tgl svg { width: 17px; height: 17px; }
+.tgl:hover { border-color: rgba(var(--accent-rgb), 0.35); color: var(--text); }
+.tgl.on { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.45); color: var(--text); }
+.tgl.on svg { color: var(--accent); }
+.tgl small { font: 600 9px var(--sans); letter-spacing: 0.08em; opacity: 0.7; }
+.menu-sec { padding: 8px 0 4px; border-top: 1px solid rgba(255,255,255,0.06); }
+.menu-label {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 2px 6px 6px; border: 0; background: none;
+  font: 600 10px var(--sans); letter-spacing: 0.06em; color: var(--muted); text-align: left;
+}
+button.menu-label { cursor: pointer; }
+button.menu-label:hover { color: var(--text); }
+.menu-label svg { width: 10px; height: 10px; transition: transform 0.2s; }
+.menu-label.open svg { transform: rotate(180deg); }
+.menu-pop .swatches { grid-template-columns: repeat(7, 1fr); gap: 8px; padding: 0 6px 6px; }
+.menu-pop .swatches button { width: 24px; height: 24px; justify-self: center; border-width: 2px; transition: transform 0.15s; }
+.menu-pop .swatches button:hover { transform: scale(1.12); }
+.menu-pop .swatches button.on { box-shadow: 0 0 0 2px #141229, 0 0 0 4px currentColor; border-color: transparent; }
+.menu-pop .swatches .more { background: rgba(255,255,255,0.06) !important; color: var(--muted); display: grid; place-items: center; font: 600 14px var(--sans); }
+.colour-more { display: none; }
+.colour-more.open { display: block; }
+.colour-more .colour-row { padding: 2px 6px 6px; }
+.menu-pop .item { padding: 7px 8px; font-size: 12.5px; }
+.menu-pop .item .ico { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.menu-pop .item:hover .ico { color: var(--accent); }
+.menu-list.closed { display: none; }
 .pop .item.toggle .chk { color: var(--accent); }
 .slider-row { display: grid; grid-template-columns: 92px 1fr 40px; gap: 8px; align-items: center; padding: 4px 9px; font-size: 11.5px; color: var(--muted); }
 .slider-row input { width: 100%; accent-color: var(--accent); }
@@ -587,14 +624,20 @@ body.desk #desk { display: flex; animation: deskin 1.2s ease; }
 <div class="dim" id="dim"></div>
 <div class="pop" id="brain-pop"></div>
 <div class="pop neural-pop" id="neural-pop"></div>
-<div class="pop" id="menu-pop" style="width:330px">
-  <h3>COLOUR</h3>
-  <div class="swatches" id="swatches"></div>
-  <div class="colour-row">
-    <input type="color" id="colour-pick" title="Pick any colour">
-    <input class="field" type="text" id="colour-text" placeholder="#ff00aa or 'pink'" spellcheck="false">
+<div class="pop menu-pop" id="menu-pop">
+  <div class="menu-hello"><b id="menu-greet">Hi there</b><span id="menu-sub">What can I do for you?</span></div>
+  <div class="menu-toggles" id="menu-toggles"></div>
+  <div class="menu-sec">
+    <div class="menu-label">My colour</div>
+    <div class="swatches" id="swatches"></div>
+    <div class="colour-more" id="colour-more">
+      <div class="swatches" id="swatches-more"></div>
+      <div class="colour-row">
+        <input type="color" id="colour-pick" title="Pick any colour">
+        <input class="field" type="text" id="colour-text" placeholder="#ff00aa or 'pink'" spellcheck="false">
+      </div>
+    </div>
   </div>
-  <hr>
   <div id="menu-items"></div>
 </div>
 <div class="modal" id="panel-modal">
@@ -665,15 +708,45 @@ const QUICK = [
   ["Latest news", "what's the latest news"], ["Explain this", "explain what's on my screen"],
   ["New conversation", "__newchat"], ["Mini mode", "__mini"],
 ];
-const MENU = [  // [label, what it does]; "#x" = toggle, "@x" = open a panel, "!x" = backend action
-  ["Voice", "#voice"], ["Microphone", "#mic"],
-  ["Settings", "@settings"], ["Diagnostics", "@diagnostics"],
-  ["Model tests", "@tests"], ["Approvals log", "@approvals"],
-  ["Memory viewer", "@memory"], ["Phone QR code", "@phone"],
-  ["Focus mode", "%focus"], ["Desk clock now", "%desk"],
-  ["Sizes", "@sizes"], ["Setup guide", "@setup"],
-  ["Good morning", "good morning"], ["Back up now", "!backup"],
-  ["Open data folder", "!open:data"], ["Open log", "!open:log"],
+// Menu icons: small line drawings, drawn with the text colour
+const ICON = {
+  voice: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  focus: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+  brain: '<path d="M12 5a3 3 0 0 0-5.6-1.5A3 3 0 0 0 4 8a3 3 0 0 0 0 6 3 3 0 0 0 3 4 3 3 0 0 0 5 1z"/><path d="M12 5a3 3 0 0 1 5.6-1.5A3 3 0 0 1 20 8a3 3 0 0 1 0 6 3 3 0 0 1-3 4 3 3 0 0 1-5 1z"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/>',
+  resize: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  map: '<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path d="M9 4v14M15 6v14"/>',
+  pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+  flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  cloud: '<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/><path d="M12 11v6M9.5 13.5 12 11l2.5 2.5"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+};
+function icon(name, cls) {
+  return `<svg class="${cls || "ico"}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+}
+// The big switches at the top of the menu: [label, toggle, icon]
+const MENU_TOGGLES = [["Voice", "#voice", "voice"], ["Mic", "#mic", "mic"], ["Focus", "%focus", "focus"]];
+// The rest, in friendly groups: [label, what it does, icon]; "@x" = open a panel, "!x" = backend action
+const MENU = [
+  { title: "Everyday", items: [
+    ["Good morning briefing", "good morning", "sun"], ["Desk clock", "%desk", "clock"],
+    ["Use JOEL from my phone", "@phone", "phone"], ["What JOEL remembers", "@memory", "brain"],
+  ] },
+  { title: "Make it mine", items: [
+    ["Settings", "@settings", "gear"], ["Panel sizes", "@sizes", "resize"], ["Setup guide", "@setup", "map"],
+  ] },
+  { title: "Behind the scenes", fold: true, items: [
+    ["Health check", "@diagnostics", "pulse"], ["Test the AI models", "@tests", "flask"],
+    ["Approvals history", "@approvals", "shield"], ["Back up now", "!backup", "cloud"],
+    ["Open data folder", "!open:data", "folder"], ["Open the log", "!open:log", "doc"],
+  ] },
 ];  // New conversation and Mini mode live in the quick buttons under the command bar
 
 const S = {
@@ -1597,13 +1670,20 @@ $("note-input").addEventListener("keydown", e => {
 });
 
 // menu: colour + handy actions
-const SWATCHES = ["violet", "arc", "iron", "frost", "matrix", "stealth", "#ff3b3b", "#ff8a00", "#ffd60a", "#39ff14",
-                  "#00e5ff", "#2f6bff", "#ff2bd6", "#ffffff"];
+const SWATCHES = ["violet", "arc", "iron", "frost", "matrix", "stealth"];
+const SWATCHES_MORE = ["#ff3b3b", "#ff8a00", "#ffd60a", "#39ff14", "#00e5ff", "#2f6bff", "#ff2bd6"];
 function swatchHex(name) { return THEMES[name] ? THEMES[name].listening : name; }
 function markSwatch() {
-  for (const b of document.querySelectorAll("#swatches button")) b.classList.toggle("on", b.dataset.v === S.theme);
+  for (const b of document.querySelectorAll("#menu-pop .swatches button[data-v]")) b.classList.toggle("on", b.dataset.v === S.theme);
   const hex = swatchHex(S.theme);
   if (hex && hex.startsWith("#")) { $("colour-pick").value = hex; $("colour-text").value = THEMES[S.theme] ? "" : hex; }
+  // a custom colour is in use: show the extra colours so the choice is visible
+  if (!THEMES[S.theme]) setColourMore(true);
+}
+function setColourMore(open) {
+  $("colour-more").classList.toggle("open", open);
+  $("colour-more-btn").textContent = open ? "−" : "+";
+  $("colour-more-btn").title = open ? "Fewer colours" : "More colours";
 }
 function chooseColour(v) {
   const value = THEMES[v] ? v : cssColour(v);
@@ -1612,39 +1692,87 @@ function chooseColour(v) {
   setTheme(value);
   call("theme", value);
 }
-for (const v of SWATCHES) {
+for (const [box, list] of [["swatches", SWATCHES], ["swatches-more", SWATCHES_MORE]]) for (const v of list) {
   const b = document.createElement("button"); b.type = "button"; b.dataset.v = v;
-  b.title = THEMES[v] ? v[0].toUpperCase() + v.slice(1) : v; b.style.background = swatchHex(v);
-  b.onclick = () => chooseColour(v);
+  b.title = THEMES[v] ? v[0].toUpperCase() + v.slice(1) : v; b.style.background = b.style.color = swatchHex(v);
+  b.onclick = () => { chooseColour(v); markSwatch(); };
+  $(box).appendChild(b);
+}
+{
+  const b = document.createElement("button"); b.type = "button"; b.className = "more"; b.id = "colour-more-btn";
+  b.onclick = e => { e.stopPropagation(); setColourMore(!$("colour-more").classList.contains("open")); placeMenu(); };
   $("swatches").appendChild(b);
 }
 $("colour-pick").addEventListener("input", e => setTheme(e.target.value));
 $("colour-pick").addEventListener("change", e => chooseColour(e.target.value));
 $("colour-text").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); chooseColour(e.target.value); } });
+const MENU_FOLD_KEY = "joel.menu.folds.v1";
+const menuFolds = (() => { try { return JSON.parse(localStorage.getItem(MENU_FOLD_KEY) || "{}"); } catch (e) { return {}; } })();
+function menuGreeting() {
+  const h = new Date().getHours();
+  return h < 5 ? "Up late?" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 22 ? "Good evening" : "Winding down?";
+}
+function menuMood() {
+  if (focusOn()) return "Focus mode is on. I'll keep things quiet.";
+  if (S.info.mic === false) return "My mic is off, so type to me.";
+  if (S.info.voice === false) return "I'll reply in text while my voice is off.";
+  return "What can I do for you?";
+}
 function renderMenu() {
+  $("menu-greet").textContent = menuGreeting();
+  $("menu-sub").textContent = menuMood();
+  // the three big switches
+  const tg = $("menu-toggles"); tg.innerHTML = "";
+  for (const [label, cmd, ic] of MENU_TOGGLES) {
+    const on = cmd === "%focus" ? focusOn() : S.info[cmd.slice(1)] !== false;
+    const b = document.createElement("button"); b.type = "button"; b.className = "tgl" + (on ? " on" : "");
+    b.setAttribute("aria-pressed", on);
+    b.innerHTML = icon(ic, "") + "<span></span><small>" + (on ? "ON" : "OFF") + "</small>";
+    b.children[1].textContent = label;
+    b.title = label + (on ? " is on, click to turn off" : " is off, click to turn on");
+    if (cmd === "%focus") b.onclick = () => { closePops(); act("focus", !on); };
+    else b.onclick = e => { e.stopPropagation(); S.info[cmd.slice(1)] = !on; act(cmd.slice(1), !on); renderMenu(); };
+    tg.appendChild(b);
+  }
+  // grouped actions
   const box = $("menu-items"); box.innerHTML = "";
-  const grid = document.createElement("div"); grid.className = "menu-grid"; box.appendChild(grid);
-  for (const [label, cmd] of MENU) {
-    const b = document.createElement("button"); b.type = "button"; b.className = "item";
-    b.innerHTML = '<span class="chk"></span><span></span>'; b.children[1].textContent = label;
-    if (cmd[0] === "#") {
-      const on = S.info[cmd.slice(1)] !== false;
-      b.classList.add("toggle"); b.children[0].textContent = on ? "●" : "○";
-      b.children[1].textContent = label + (on ? " on" : " off");
-      b.onclick = () => { S.info[cmd.slice(1)] = !on; act(cmd.slice(1), !on); renderMenu(); };
-    } else if (cmd === "%focus") {
-      const on = focusOn();
-      b.classList.add("toggle"); b.children[0].textContent = on ? "●" : "○";
-      b.children[1].textContent = label + (on ? " on" : " off");
-      b.onclick = () => { closePops(); act("focus", !on); };
-    } else if (cmd === "%desk") b.onclick = () => enterDesk();
-    else if (cmd[0] === "@") b.onclick = () => { closePops(); openPanel(cmd.slice(1)); };
-    else if (cmd[0] === "!") b.onclick = () => { closePops(); const [n, v] = cmd.slice(1).split(":"); act(n, v); };
-    else b.onclick = () => { closePops(); runQuick(cmd); };
-    grid.appendChild(b);
+  for (const sec of MENU) {
+    const wrap = document.createElement("div"); wrap.className = "menu-sec";
+    const open = !sec.fold || menuFolds[sec.title] === true;
+    const head = document.createElement(sec.fold ? "button" : "div");
+    head.className = "menu-label" + (open ? " open" : "");
+    head.innerHTML = "<span></span>" + (sec.fold ? icon("chev", "") : "");
+    head.children[0].textContent = sec.title;
+    const list = document.createElement("div"); list.className = "menu-list" + (open ? "" : " closed");
+    if (sec.fold) {
+      head.type = "button";
+      head.onclick = e => {
+        e.stopPropagation(); menuFolds[sec.title] = !open;
+        try { localStorage.setItem(MENU_FOLD_KEY, JSON.stringify(menuFolds)); } catch (err) { /* storage blocked */ }
+        renderMenu(); placeMenu();
+      };
+    }
+    for (const [label, cmd, ic] of sec.items) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "item";
+      b.innerHTML = icon(ic) + "<span></span>"; b.children[1].textContent = label;
+      if (cmd === "%desk") b.onclick = () => { closePops(); enterDesk(); };
+      else if (cmd[0] === "@") b.onclick = () => { closePops(); openPanel(cmd.slice(1)); };
+      else if (cmd[0] === "!") b.onclick = () => { closePops(); const [n, v] = cmd.slice(1).split(":"); act(n, v); };
+      else b.onclick = () => { closePops(); runQuick(cmd); };
+      list.appendChild(b);
+    }
+    wrap.append(head, list); box.appendChild(wrap);
   }
 }
-$("menu-btn").onclick = e => { e.stopPropagation(); markSwatch(); renderMenu(); openPop($("menu-pop"), $("menu-btn"), "right"); };
+// keep the menu sitting just above its button when a section opens or closes
+function placeMenu() {
+  const pop = $("menu-pop"); if (!pop.classList.contains("open")) return;
+  const r = $("menu-btn").getBoundingClientRect(), ph = pop.offsetHeight;
+  let top = r.top - ph - 8; if (top < 8) top = 8;
+  pop.style.top = top + "px";
+}
+$("menu-pop").addEventListener("click", e => e.stopPropagation());
+$("menu-btn").onclick = e => { e.stopPropagation(); setColourMore(false); markSwatch(); renderMenu(); openPop($("menu-pop"), $("menu-btn"), "right"); placeMenu(); };
 
 // ------------------------------------------------------------------ layout: resize, fold, full screen, sizes
 const LAYOUT_KEY = "joel.layout.v1";

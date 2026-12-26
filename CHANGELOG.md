@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.4] - 2026-12-19
+
+### Changed
+- **A cleaner, friendlier HUD menu.** It opens with a greeting for the time of day and a line on how JOEL is set
+  up right now. Voice, Mic and Focus are three big switches at the top. Colours fit in one row of themes, with
+  **+** for the bright colours and your own pick. The rest is grouped with icons and plainer names: *Everyday*,
+  *Make it mine*, and *Behind the scenes* (health check, model tests, approvals, backup, data folder and log),
+  which stays folded until you open it.
+
 ## [2.1.3] - 2026-12-19
 
 ### Fixed
@@ -157,7 +166,8 @@ First public release.
 - `companion.py` read a `COMPANION_PORT` setting that didn't exist; it now defaults to port 8765.
 - Removed unused imports in `skills.py` and `joel.py`.
 
-[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.1.3...HEAD
+[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.1.4...HEAD
+[2.1.4]: https://github.com/joel2312-code/JOEL/compare/v2.1.3...v2.1.4
 [2.1.3]: https://github.com/joel2312-code/JOEL/compare/v2.1.2...v2.1.3
 [2.0.1]: https://github.com/joel2312-code/JOEL/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/joel2312-code/JOEL/compare/v1.0.0...v2.0.0

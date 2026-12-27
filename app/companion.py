@@ -155,6 +155,11 @@ def start(joel, stay_on=False):
     return _running["url"]
 
 
+def app_link(url):
+    """The same address as a joel:// link for the QR code. The JOEL phone app opens those; a browser doesn't."""
+    return "joel" + url[4:] if url and url.startswith("http://") else url
+
+
 def voice_audio(text):
     """JOEL's own neural voice (config.NEURAL_VOICE, e.g. British male Ryan) as MP3 bytes, for the phone app to
     play, so the phone sounds like JOEL on the computer. Needs edge-tts and the internet; raises otherwise."""

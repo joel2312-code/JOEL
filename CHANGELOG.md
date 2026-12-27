@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **The phone QR code opens the JOEL app, not a web page.** It now holds a `joel://` link. This needs a version of
+  the [Android app](https://github.com/joel2312-code/JOEL-Android) that knows these links; older versions can still
+  pair by pasting the address under the code.
+
 ## [2.1.4] - 2026-12-19
 
 ### Changed

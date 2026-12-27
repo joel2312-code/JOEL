@@ -651,7 +651,8 @@ body.desk #desk { display: flex; animation: deskin 1.2s ease; }
   <div class="modal-card">
     <h3>CONTROL JOEL FROM YOUR PHONE</h3>
     <div class="qr" id="qr">Starting…</div>
-    <p>Scan with your phone's camera. Your phone needs to be on the same Wi-Fi.</p>
+    <p>Open the JOEL app and tap <b>Scan QR code</b>. Your phone needs to be on the same Wi-Fi.</p>
+    <p style="opacity:.6;font-size:12px">Can't scan? Paste this address into the app. If the app doesn't accept the code, update the app.</p>
     <code id="phone-url"></code>
     <p id="phone-note" style="color:#ffb347;max-width:340px"></p>
     <p style="opacity:.6;font-size:12px">Phone access switches itself off when no phone has used it for a while.</p>
@@ -1652,7 +1653,7 @@ function showPhone(p) {
   $("phone-url").textContent = p.url || "Couldn't start the phone link.";
   $("phone-note").textContent = p.note || "";
   if (p.svg) $("qr").innerHTML = p.svg;
-  else $("qr").textContent = "Type the address below into your phone's browser.";
+  else $("qr").textContent = "Paste the address below into the JOEL app.";
 }
 $("phone-close").onclick = () => closePops();
 $("phone-modal").addEventListener("click", () => closePops());

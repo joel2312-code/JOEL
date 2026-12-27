@@ -461,6 +461,11 @@ class CompanionTests(unittest.TestCase):
         self.assertEqual(self.companion.this_network("192.168.1.37"), "192.168.1.0/24")
         self.assertIsNone(self.companion.this_network("127.0.0.1"))
 
+    def test_qr_code_opens_the_app(self):
+        self.assertEqual(self.companion.app_link("http://192.168.1.5:8765/?code=abc"),
+                         "joel://192.168.1.5:8765/?code=abc")
+        self.assertIsNone(self.companion.app_link(None))
+
     def test_start_answers_only_with_the_key_then_switches_off_when_idle(self):
         import json
         import urllib.request

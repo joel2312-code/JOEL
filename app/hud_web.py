@@ -438,7 +438,7 @@ class HUD:
         if action == "phone" and getattr(self, "on_phone", None):
             url = self.on_phone()
             import companion
-            self._broadcast([["phone", {"url": url, "svg": qr_svg(url) if url else None,
+            self._broadcast([["phone", {"url": url, "svg": qr_svg(companion.app_link(url)) if url else None,
                                         "note": companion.note() if url else ""}]])
             return
         if action == "note" and text:

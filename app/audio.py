@@ -30,6 +30,7 @@ import macos
 BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
 SYSTEM = platform.system()
 
+from namecheck import NameCheck
 from brain import groq_models, pick_speech_model
 
 # =============================================================================== VOICE
@@ -565,6 +566,7 @@ class Ears:
         self.profile = features.VoiceProfile()
         self.needs_flush = True
         self.on_audio = None
+        self.name_check = NameCheck()
         self.heard_at = self.transcribed_at = 0.0
         self.ignored_noise = 0
         self._vad = None
@@ -598,9 +600,11 @@ class Ears:
         self.recognizer.non_speaking_duration = min(0.4, pause)
         self.recognizer.phrase_threshold = 0.2
 
-    def listen(self, timeout=None, prefix=b"", language="en"):
+    def listen(self, timeout=None, prefix=b"", language="en", needs_name=None):
         """Wait for a phrase and return it as lowercase text ('' if nothing understood).
-        `prefix` is audio already captured (the start of a sentence the user spoke over JOEL)."""
+        `prefix` is audio already captured (the start of a sentence the user spoke over JOEL).
+        `needs_name()` says whether JOEL is only waiting for his name: then a phrase without it is dropped here,
+        before it could reach an online speech service."""
         self._apply_timing()
         with self.microphone as source:
             if self.needs_flush and hasattr(self.microphone, "flush"):
@@ -620,6 +624,9 @@ class Ears:
             self.ignored_noise += 1
             if self.ignored_noise in (1, 10, 50) or self.ignored_noise % 200 == 0:
                 print(f"[ears] Ignored {self.ignored_noise} sound(s) that weren't speech.")
+            return ""
+        if needs_name and needs_name() and not self.name_check.heard(
+                audio.get_raw_data(convert_rate=16000, convert_width=2), wake_name()):
             return ""
         if self.on_audio:
             self.on_audio(audio)  # e.g. start voice recognition while we transcribe

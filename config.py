@@ -4,7 +4,8 @@ Save the file and restart JOEL for changes to take effect.
 """
 
 # How JOEL listens for his name:
-#   "transcribe" = speech recognition listens for "Hey Joel" (or just "Joel"). This is the one to use for JOEL.
+#   "transcribe" = a small offline check listens for "Hey Joel" (or just "Joel"), and only a phrase with his name in
+#                  it goes to speech recognition. This is the one to use for JOEL.
 #   "offline"    = the old offline detector. Its downloaded model only knows one built-in phrase (there is no ready-made
 #                  "Hey Joel" model), so leave this off unless a custom "Hey Joel" model is trained for it.
 WAKE_ENGINE = "transcribe"

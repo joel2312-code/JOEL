@@ -10,6 +10,7 @@ recurring-ical-events
 pypdf
 onnxruntime
 huggingface_hub
+sherpa-onnx>=2.0,<3  # checks for "Hey Joel" on this computer (namecheck.py)
 miniaudio
 certifi
 qrcode

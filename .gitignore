@@ -19,6 +19,7 @@ data/*
 data/models/*
 !data/models/silero_vad_v6.onnx
 !data/models/README.md
+!data/models/wake/
 
 # --- Logs ---
 joel.log

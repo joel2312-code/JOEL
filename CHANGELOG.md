@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Privacy
+- **JOEL listens for his name on your computer.** While he waits for "Hey Joel", a small offline check drops every
+  phrase without his name before anything is sent to a speech service. It adds one new part (`sherpa-onnx`), so
+  update with `Install JOEL.bat`. Without that part he only listens when you click the reactor.
+
 ### Changed
 - **The phone QR code opens the JOEL app, not a web page.** It now holds a `joel://` link. This needs a version of
   the [Android app](https://github.com/joel2312-code/JOEL-Android) that knows these links; older versions can still

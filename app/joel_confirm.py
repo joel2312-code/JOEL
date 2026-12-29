@@ -95,7 +95,7 @@ def main():
         data = json.loads(sys.stdin.read() or "{}")
     else:  # preview
         data = {"title": "JOEL wants to send an email",
-                "detail": "To: alex@example.com\nSubject: Hello\n\nHi Rajan, just dropping you a quick note."}
+                "detail": "To: alex@example.com\nSubject: Hello\n\nHi Alex, just dropping you a quick note."}
     ok = confirm_action(str(data.get("title", "JOEL needs your OK")), str(data.get("detail", "")),
                         int(data.get("timeout", 60)))
     sys.exit(0 if ok else 1)

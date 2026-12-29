@@ -8,7 +8,8 @@
 
 ## Three ways to talk to him
 1. **Say "Hey Joel"** followed by what you want: *"Hey Joel, what's the weather?"*
-   Speech recognition listens for "Hey Joel" (just "Joel" works too).
+   A small check on your computer listens for "Hey Joel" (just "Joel" works too, but "Hey Joel" works best).
+   Until it hears his name, nothing you say is sent anywhere.
 2. **Click the arc reactor**, then just speak — no need to say "Joel".
 3. **Type** in the command box at the bottom of the HUD and press Enter.
 
@@ -28,10 +29,10 @@ becomes more patient; if you speak in quick, complete sentences he replies faste
 - **Menu** (bottom right): switch his voice, mic and focus mode on or off, change his colour, and find the morning briefing, settings and more.
 
 ## New things to try
-- *"Find my quote PDF and move it to Documents"* · *"Rename it to Homag quote"* · *"Undo that"*
+- *"Find my quote PDF and move it to Documents"* · *"Rename it to Supplier quote"* · *"Undo that"*
 - *"Make an Excel file of these suppliers and prices…"* · *"Make B2 bold and yellow"* · *"Add a heading to my meeting notes"*
 - *"Whenever a PDF lands in Downloads, move it to Documents/Invoices"* (you approve the rule once)
-- *"Summarise this page: example.com/article"* · *"Use your browser to find train times to Abu Dhabi"*
+- *"Summarise this page: example.com/article"* · *"Use your browser to find train times to Brighton"*
 - *"Click Export in this window"* · *"Use the menu File > Export > PDF"* · *"Turn on dark mode"*
 - *"What do you remember about my family?"* · *"Search my Obsidian vault for the press layout"*
 - Mac: *"Add milk to Apple Reminders for 6 pm"* · *"Text Maya that I'm running late"* (you approve every text)

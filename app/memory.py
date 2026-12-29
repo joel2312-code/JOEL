@@ -4,7 +4,7 @@ JOEL's long-term memory: facts about you, recalled by meaning.
   * Facts live in data/memory.json (a plain list, so older JOELs can still read it).
   * Recall by meaning uses a small sentence-embedding model (all-MiniLM-L6-v2, about 23 MB, downloaded
     once in the background). Until it's ready - or if it can't be downloaded - JOEL matches by words.
-  * Near-duplicates are skipped ("I live in Dubai" vs "I'm living in Dubai").
+  * Near-duplicates are skipped ("I live in London" vs "I'm living in London").
   * JOEL notices facts you mention in passing ("my sister is called Maya") and lists them as
     Suggestions in the HUD's Memory panel. They are only saved when you accept them - nothing is
     remembered without you asking.

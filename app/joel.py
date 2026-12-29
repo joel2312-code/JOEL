@@ -917,6 +917,8 @@ class Joel:
         if "WAKE_WORD" in changed:  # takes effect straight away - no restart needed
             self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
             self.emit("sys", f"Wake word is now \u201cHey {wake_name()}\u201d.")
+            if self.ears and not self.ears.name_check.ready(wake_name()):
+                self.emit("sys", "I can't listen for that word, so click the reactor to talk or pick another one.")
             if config.WAKE_ENGINE == "offline":
                 self.emit("sys", "Note: the offline detector only knows its built-in phrase - set WAKE_ENGINE "
                                  "to \"transcribe\" in config.py for a custom wake word.")
@@ -1337,7 +1339,8 @@ class Joel:
         self.wake_event.clear()
         try:
             prefix, self.barge_audio = self.barge_audio, b""
-            heard = self.ears.listen(timeout=1.5 if not prefix else 2, prefix=prefix)
+            waiting = None if prefix else lambda: time.time() >= max(self.awake_until, self.addressed_until)
+            heard = self.ears.listen(timeout=1.5 if not prefix else 2, prefix=prefix, needs_name=waiting)
         except ConnectionError:
             self.emit("state", "error")
             self.speak("My speech recognition service is unreachable. Check the internet connection.")
@@ -1415,7 +1418,11 @@ class Joel:
     # ------------------------------------------------------------------- wake word engine
     def _start_wake_engine(self):
         if config.WAKE_ENGINE != "offline" or not hasattr(self.ears.microphone, "listeners"):
-            self.emit("sys", f"Wake word: speech recognition (say \"Hey {wake_name()}\")")
+            if self.ears.name_check.ready(wake_name()):
+                self.emit("sys", f"Wake word: checked on this computer (say \"Hey {wake_name()}\")")
+            else:
+                self.emit("sys", "The name check isn't installed, so click the reactor to talk. "
+                                 "To fix it, quit JOEL and run Install JOEL.bat (install_mac_linux.sh on a Mac or Linux).")
             self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
             return
         import wakeword
@@ -1424,8 +1431,8 @@ class Joel:
         listener.start()
         if not listener.ready.wait(30) or listener.error:
             print(f"[wake] Offline wake word unavailable ({listener.error or 'timed out'}); "
-                  "listening for 'Joel' with speech recognition instead.")
-            self.emit("sys", "Wake word: speech recognition (say \"Joel\")")
+                  "checking for his name with the built-in name check instead.")
+            self.emit("sys", "Wake word: checked on this computer (say \"Hey Joel\")")
             return
         self.ears.microphone.listeners.append(listener)
         self.wake_listener = listener

@@ -35,6 +35,7 @@ def optional(name):
 
 
 audio = optional("audio")
+namecheck = optional("namecheck")
 with redirect_stdout(io.StringIO()):
     joel = optional("joel") if audio else None
 
@@ -483,6 +484,36 @@ class CompanionTests(unittest.TestCase):
             with mock.patch.object(config, "COMPANION_IDLE_MINUTES", 1, create=True):
                 self.companion._watch_idle(server)
         self.assertFalse(self.companion.running())
+
+
+class NameCheckTests(unittest.TestCase):
+    """Nothing may reach a speech service while JOEL is only waiting for his name."""
+
+    def test_spelling(self):
+        tokens = {"\u2581JO", "EL", "\u2581HE", "Y", "\u2581J"}
+        self.assertEqual(namecheck.spell("Joel", tokens), "\u2581JO EL")
+        self.assertEqual(namecheck.spell("hey", tokens), "\u2581HE Y")
+        self.assertEqual(namecheck.spell("Zo\u00eb", tokens), "")
+
+    def test_says_no_when_the_model_cannot_run(self):
+        check = namecheck.NameCheck()
+        with mock.patch.dict(sys.modules, {"sherpa_onnx": None}), redirect_stdout(io.StringIO()):
+            self.assertFalse(check.ready("Joel"))
+            self.assertFalse(check.heard(b"\x01\x00" * 16000, "Joel"))
+
+    @unittest.skipUnless(audio, "needs SpeechRecognition and numpy")
+    def test_phrase_without_his_name_is_never_transcribed(self):
+        for waiting, named, sent in ((True, False, False), (True, True, True), (False, False, True)):
+            with self.subTest(waiting=waiting, named=named):
+                ears = audio.Ears.__new__(audio.Ears)
+                ears.needs_flush, ears.on_audio, ears.microphone = False, None, mock.MagicMock()
+                clip = mock.Mock(get_raw_data=lambda **_: b"\x01\x00" * 16000)
+                ears._apply_timing, ears.contains_speech = mock.Mock(), lambda a: True
+                ears._capture = mock.Mock(return_value=clip)
+                ears.name_check = mock.Mock(heard=mock.Mock(return_value=named))
+                ears._transcribe = mock.Mock(return_value="open youtube")
+                ears.listen(needs_name=lambda w=waiting: w)
+                self.assertEqual(ears._transcribe.called, sent)
 
 
 if __name__ == "__main__":

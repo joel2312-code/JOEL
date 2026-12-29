@@ -193,7 +193,10 @@ Everything personal stays on your computer and is excluded from Git:
 - `data/` — memory, conversation history, contacts, reminders, voiceprints, and caches
 - `joel.log`
 
-What you say is sent to the AI and speech providers you configure — read their privacy policies before use.
+While JOEL waits for his name, a small offline check listens for "Hey Joel" on your computer. A phrase without his name
+is dropped there and sent nowhere; words that sound like it ("Hey Joe") can get through. Once you say his name, click the
+reactor or talk while he's speaking or waiting for your reply, what you say is sent to the AI and speech providers you
+configure — read their privacy policies before use.
 
 **Safety rules JOEL follows** (see `safety.py`):
 - Sending emails or texts, deleting, power actions, unusual keyboard shortcuts, typing line breaks, risky buttons

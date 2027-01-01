@@ -222,7 +222,7 @@ READS_CONTENT = {  # tools whose results can contain other people's text (and hi
     "read_email", "check_email", "look_at_screen", "search_documents", "read_clipboard", "get_selected_text",
     "web_answer", "read_webpage", "browser_read", "browser_open", "vault_read", "vault_search", "app_look",
     "read_file", "excel_read", "word_read", "news_headlines", "calendar_events", "search_conversations",
-    "notes_read", "messages_read", "daily_briefing",
+    "notes_read", "messages_read", "daily_briefing", "read_diary", "tell_swarm",
 }
 GOES_ONLINE = {"open_website", "search_web", "play_on_youtube", "browser_open", "read_webpage", "web_answer",
                "play_on_spotify"}
@@ -333,6 +333,8 @@ def _check(name, args):
         what = args.get("action", "sleep")
         return None if ask(f"{what} the computer", f"{what.title()} this computer now?") \
             else "Cancelled - the user clicked Don't Allow."
+    if name == "power_timer" and args.get("kind") == "shutdown" and args.get("minutes"):
+        return None if ask("shut down the computer later", f"Shut down in {args['minutes']} minutes?") else "Cancelled - the user clicked Don't Allow."
     if name in ("tidy_downloads", "restore_joel") and args.get("confirmed"):
         return None if ask(name.replace("_", " "), "Go ahead?") else "Cancelled - the user clicked Don't Allow."
     if name in ("clear_history",) or (name == "forget" and str(args.get("what", "")).lower() in

@@ -15,27 +15,38 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 [![CI](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml/badge.svg)](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-<img src="docs/images/hud.png" alt="The JOEL HUD: system stats, calendar and timers on the left, the glowing arc reactor in the centre, conversation on the right" width="860">
-<br><br>
-<img src="docs/images/JOEL.gif" alt="JOEL demo: booting up, changing the theme, and opening the news" width="860">
+<img src="docs/images/hud.png" alt="The JOEL HUD: a spiral galaxy with the options around it, the chat beside it, and the command bar below" width="860">
 
 </div>
 
 ---
 
 ## Contents
-[Features](#features) · [Quick start](#quick-start) · [Choose your AI](#choose-your-ai) · [Configuration](#configuration) ·
+[Screenshots](#screenshots) · [Features](#features) · [Quick start](#quick-start) · [Choose your AI](#choose-your-ai) · [Configuration](#configuration) ·
 [Platform support](#platform-support) · [How it works](#how-it-works) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) ·
 [Contributing](#contributing) · [Credits](#credits)
+
+## Screenshots
+
+| | |
+|:---:|:---:|
+| <img src="docs/images/api-keys.png" alt="The API keys page, with the AIs that are ready and the ones you can add" width="420"><br>**API keys** — add, remove and switch between every AI | <img src="docs/images/tools.png" alt="The Tools page with twenty tools, ten of which need no AI key" width="420"><br>**Tools** — twenty of them, ten without an AI key |
+| <img src="docs/images/diary.png" alt="The Diary page with the mood check and JOEL's entries" width="420"><br>**Diary** — what JOEL did for you, and a mood check | <img src="docs/images/look.png" alt="The Look page with three reactors and thirteen colours" width="420"><br>**Look** — three reactors and thirteen colours |
+
+<div align="center">
+<img src="docs/images/orbit.png" alt="The Orbit reactor in the Lagoon colours" width="860">
+<br>The <b>Orbit</b> reactor in <b>Lagoon</b>. All the pictures show sample data.
+</div>
 
 ## Features
 
 | Feature | What it does |
 |---|---|
 | 🎙️ **Hands-free** | Wake word ("Hey Joel"), click-to-talk, or typed commands. Interrupt him any time by speaking. |
-| 🧠 **Any AI brain** | 10+ providers plus local models, with automatic key rotation when one hits its limit. |
+| 🧠 **Any AI brain** | 20+ providers plus local models, with automatic key rotation when one hits its limit. |
 | 🖥️ **Desktop control** | Apps, files, windows, browser tabs, volume, brightness, Wi-Fi/Bluetooth, screenshots, typing. |
-| 📧 **Email & calendar** | Gmail and Outlook Calendar: read, search, and send (he **always asks before sending**), daily briefings, event heads-ups. |
+| 📧 **Email & calendar** | Gmail, Outlook, iCloud, Yahoo and more, plus Google, Outlook and Apple calendars: read, search, and send (he **always asks before sending**), daily briefings, event heads-ups. |
+| 🧰 **Laptop tools** | Twenty on one page: catch me up, folder organiser, smart rename, find that file, check-up, workspaces, battery guard and more. Ten need no AI key. |
 | ⏰ **Time tools** | Reminders, timers, stopwatch, focus sessions, and routines. |
 | 👀 **Screen vision** | "What's on my screen?", "explain this error", "help me with this question". |
 | 🗂️ **Your documents** | Ask questions about your Word, PowerPoint, PDF and text files. |
@@ -45,16 +56,15 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 | 💭 **Long-term memory** | Remembers what you tell him, recalls it by meaning, and lets you view, edit and delete it in the HUD. |
 | 📓 **Obsidian & Apple apps** | Search, read and add to your Obsidian vault; Apple Notes, Reminders and Messages on a Mac. |
 | 🗣️ **Voice ID** | Learns who's speaking and can ignore unknown voices. |
-| 🌍 **And more** | Live interpreter, news ticker, weather, themes, mini mode, proactive battery/network alerts. |
+| 🌍 **And more** | Live interpreter, headlines, weather, themes, mini mode, proactive battery/network alerts. |
 
 The full list of things to say is in the **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Quick start
 
-**Windows, the easiest way:** download [`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat)
-and double-click it. That's all: it downloads JOEL into `%LOCALAPPDATA%\JOEL`, installs Python 3.12 if you don't have
-it (no admin rights needed), sets everything up and starts JOEL, whose setup guide asks for your API key. JOEL then
-puts shortcuts on your Desktop and in the Start menu. Run it again any time to update JOEL; your settings are kept.
+**Windows, the easiest way:** download
+[`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat) and double-click it. It gets Python
+and everything else for you, and starts JOEL. Run it again any time to update; your settings are kept.
 (If Windows says "Windows protected your PC", click **More info → Run anyway** — the file isn't code-signed.)
 
 **You'll need:** Python 3.10 to 3.14 (3.15 isn't supported yet), a microphone, and an API key for at least one AI provider
@@ -101,7 +111,8 @@ bash run_joel.sh
 
 ## Choose your AI
 
-Set `BRAIN` in [`config.py`](config.py) (or run `scripts/set_api_key.bat` / `python app/set_api_key.py`). Each provider's key lives
+Open **More › API keys** in JOEL's window: paste a key, and he checks it and uses it straight away. You can also set
+`BRAIN` in [`config.py`](config.py) (or run `scripts/set_api_key.bat` / `python app/set_api_key.py`). Each provider's key lives
 in `.env` under its own name, so you can store several and switch by changing one line.
 
 | `BRAIN` | Provider | Notes |
@@ -113,6 +124,8 @@ in `.env` under its own name, so you can store several and switch by changing on
 | `openrouter` | [OpenRouter](https://openrouter.ai/keys) | Hundreds of models, one key. |
 | `mistral`, `deepseek`, `xai`, `together`, `cerebras` | Respective providers | |
 | `nvidia` | [NVIDIA NIM](https://build.nvidia.com) | Free credits; open models such as Qwen and Llama. |
+| `moonshot`, `zai`, `qwen`, `minimax`, `cohere` | Kimi, Z.ai GLM, Alibaba Qwen, MiniMax, Cohere | |
+| `fireworks`, `deepinfra`, `sambanova`, `huggingface` | Services that host many open models | |
 | `ollama` | [Ollama](https://ollama.com) | Fully offline, runs on your computer. |
 | `lmstudio` | [LM Studio](https://lmstudio.ai) | Fully offline. Ollama or LM Studio is also used automatically as a backup when the internet drops. |
 | `custom` | Any OpenAI-compatible server | LM Studio etc. Set `CUSTOM_BASE_URL`. |
@@ -121,8 +134,8 @@ With `ROTATE_KEYS = True`, JOEL rests a key that hits a rate limit or quota and 
 returning to your main brain once its limit resets.
 
 ## Configuration
-- **API keys** — `scripts/set_api_key.bat` (or `python app/set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
-- **Gmail / Outlook Calendar** — `scripts/connect_accounts.bat` (optional).
+- **API keys** — More › API keys, or `scripts/set_api_key.bat` (or `python app/set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
+- **Mail and calendars** — **Accounts** in the HUD (optional).
 - **Everything else** — edit [`config.py`](config.py): your name, city, voice, wake words, theme, quiet hours and more.
   Every setting is explained in the file.
 
@@ -168,7 +181,7 @@ JOEL's code is in the [`app/`](app) folder, so the main folder only holds what y
 | `joel.py` | Main program: listening, AI brains, key rotation, conversation loop |
 | `features.py`, `extras.py`, `skills.py` | Reminders, memory, routines, news, documents and other abilities |
 | `desktop.py` | Desktop control (apps, windows, volume, radios…) |
-| `accounts.py` | Gmail and Outlook Calendar |
+| `accounts.py`, `connections.py` | Mail and calendars, and the accounts they come from |
 | `hud_web.py`, `hud_web/` | Modern web HUD — a local-only server (127.0.0.1) opened in Edge/Chrome app mode |
 | `hud.py` | Classic Tkinter HUD |
 | `wakeword.py`, `speech_detector.py`, `voiceid.py` | Wake word, voice-activity detection, and voice recognition |
@@ -189,7 +202,7 @@ JOEL's code is in the [`app/`](app) folder, so the main folder only holds what y
 ## Privacy
 
 Everything personal stays on your computer and is excluded from Git:
-- `.env` — your API keys, Gmail app password, and calendar link
+- `.env` — your API keys, and anything set up with the old `connect_accounts` script
 - `data/` — memory, conversation history, contacts, reminders, voiceprints, and caches
 - `joel.log`
 
@@ -231,6 +244,7 @@ python -m unittest discover -s tests -v
 - Voice activity detection: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), via the helper from
   [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT)
 - Neural voices: [edge-tts](https://github.com/rany2/edge-tts)
+- HUD lettering: [Geist](https://github.com/vercel/geist-font) (SIL Open Font License 1.1)
 - Feature and HUD design ideas for v2: [u/iGpdThis](https://www.reddit.com/user/iGpdThis) on Reddit
 
 ## License

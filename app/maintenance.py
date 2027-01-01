@@ -20,6 +20,7 @@ LOG_KEEP = 1024 * 1024             # ...keeping the newest 1 MB
 KEEP_BACKUPS = 14
 # Never backed up: browser profiles (cookies), models, caches and anything big or secret.
 SKIP_PARTS = {"hud_browser", "browser", "models", "tts_cache", "sounds", "wakeword", "__pycache__", "backups_tmp"}
+SKIP_NAMES = {"accounts.json"}  # mailbox passwords and sign-ins
 SKIP_SUFFIXES = {".tmp", ".lock", ".onnx", ".log"}
 
 
@@ -63,7 +64,7 @@ def _files_to_back_up():
         if not path.exists():
             continue
         relative = path.relative_to(BASE)
-        if set(relative.parts) & SKIP_PARTS or path.suffix in SKIP_SUFFIXES:
+        if set(relative.parts) & SKIP_PARTS or path.suffix in SKIP_SUFFIXES or path.name in SKIP_NAMES:
             continue
         if path.stat().st_size > 50 * 1024 * 1024:
             continue

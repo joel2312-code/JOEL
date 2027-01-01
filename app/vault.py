@@ -145,6 +145,15 @@ def mirror_conversation(user, reply):
         print(f"[vault] {error}")
 
 
+def mirror_diary(day, text):
+    vault = root()
+    if vault is None:
+        return
+    path = vault / FOLDER / "Diary" / f"{day}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"# {day}\n\n{text}\n", encoding="utf-8")
+
+
 def mirror_memory(facts):
     vault = root()
     if vault is None:

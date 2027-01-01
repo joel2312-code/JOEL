@@ -9,7 +9,6 @@ window with no tabs or address bar. On a Mac without one of those it opens in yo
 Same interface as hud.HUD: HUD(events, on_close, on_text, on_talk, on_stop), .run(), .close().
 """
 
-import datetime
 import errlog
 import json
 import os
@@ -29,10 +28,9 @@ PAGE = BASE / "hud_web" / "index.html"
 HUD_PORT = 47821  # fixed, so the HUD window's saved layout survives restarts
 PROFILE = BASE / "data" / "hud_browser"  # separate browser profile, so it never touches your normal browser
 SYSTEM = platform.system()
-NOTES_FILE = BASE / "notes.txt"   # the same file "Joel, take a note" writes to
 TITLE = "J.O.E.L."
 FULL_SIZE = (1360, 840)
-MINI_SIZE = (270, 300)
+WIDGET_SIZES = {"square": (270, 300), "wide": (500, 200), "large": (340, 580)}  # width, height
 
 
 APP_ID = "JOEL.Assistant"  # same ID JOEL's own process uses, so the taskbar treats them as one app
@@ -237,18 +235,19 @@ def qr_svg(text):
             f'<rect width="{size}" height="{size}" fill="#fff"/><path d="{path}" fill="#000"/></svg>')
 
 
-def read_notes(limit=30):
-    """Notes saved with 'Joel, take a note', newest first: [{"i": line number, "when": ..., "text": ...}]."""
+def load_widget():
+    """The saved widget: {"size": one of WIDGET_SIZES, "rect": [x, y, w, h] or None}."""
     try:
-        lines = NOTES_FILE.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    notes = []
-    for index, line in enumerate(lines):
-        m = re.match(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d)\]\s*(.*)", line)
-        if line.strip():
-            notes.append({"i": index, "when": m.group(1) if m else "", "text": m.group(2) if m else line.strip()})
-    return notes[::-1][:limit]
+        import features
+        saved = features.load_setting("widget") or {}
+        size, rect = saved.get("size"), saved.get("rect")
+        if not (isinstance(rect, list) and len(rect) == 4 and all(isinstance(v, int) for v in rect)
+                and rect[2] >= 100 and rect[3] >= 100):
+            rect = None
+        return {"size": size if size in WIDGET_SIZES else "square", "rect": rect}
+    except Exception as error:
+        errlog.note("hud_web.load_widget", error)
+        return {"size": "square", "rect": None}
 
 
 class HUD:
@@ -259,7 +258,7 @@ class HUD:
         self.clients = []                 # one queue per open page (normally just one)
         self.clients_lock = threading.Lock()
         self.snapshot = {"log": []}       # latest state, so a reloaded page shows everything again
-        try:  # the HUD's own look (neural panel options, panel sizes), kept here so it survives anything
+        try:  # the HUD's own look (your shortcuts, panel sizes), kept here so it survives anything
             import features
             saved_ui = features.load_setting("hud_ui")
             if isinstance(saved_ui, dict):
@@ -269,6 +268,7 @@ class HUD:
         self.closing = threading.Event()
         self.last_client_seen = 0.0
         self.mini = False
+        self.widget = load_widget()       # the widget's size and place
         self.process = None
         self.server = self._start_server()
         self.stats = None
@@ -332,7 +332,10 @@ class HUD:
                     hud._action(action, data)
                 except Exception as error:
                     print(f"[hud] {action}: {error}")
-                self._send(204)
+                try:
+                    self._send(204)
+                except OSError:  # the page was closed before it got its answer
+                    pass
 
             def _stream(self):
                 self.send_response(200)
@@ -412,12 +415,14 @@ class HUD:
         return image
 
     def _action(self, action, data):
-        if action == "ui_prefs":  # neural panel options and panel sizes, saved with JOEL's settings
-            value = {k: data.get(k) for k in ("neural", "layout") if isinstance(data.get(k), dict)}
+        if action == "ui_prefs":  # your shortcuts and panel sizes, saved with JOEL's settings
+            value = {k: data.get(k) for k in ("shortcuts", "layout") if isinstance(data.get(k), dict)}
             if value and len(json.dumps(value)) < 200_000:
                 import features
                 features.save_setting("hud_ui", value)
                 self.snapshot["ui_prefs"] = value
+                if getattr(self, "on_neural", None):
+                    self.on_neural()
             return
         if action == "photo":  # the page's answer to take_photo()
             waiter = getattr(self, "photo_waiters", {}).get(str(data.get("id", "")))
@@ -441,22 +446,6 @@ class HUD:
             self._broadcast([["phone", {"url": url, "svg": qr_svg(companion.app_link(url)) if url else None,
                                         "note": companion.note() if url else ""}]])
             return
-        if action == "note" and text:
-            with NOTES_FILE.open("a", encoding="utf-8") as notes:
-                notes.write(f"[{datetime.datetime.now():%Y-%m-%d %H:%M}] {text[:500]}\n")
-            self._notes_changed()
-            return
-        if action == "unnote":
-            try:
-                index = int(data.get("text"))
-                lines = NOTES_FILE.read_text(encoding="utf-8").splitlines()
-                if 0 <= index < len(lines):
-                    del lines[index]
-                    NOTES_FILE.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-            except (ValueError, OSError):
-                pass
-            self._notes_changed()
-            return
         if action == "do" and getattr(self, "on_action", None):
             name = str(data.get("name", ""))
             if re.fullmatch(r"[a-z_]{2,30}", name):
@@ -471,6 +460,8 @@ class HUD:
             self.on_stop()
         elif action == "mini":
             self.set_mini(not self.mini)
+        elif action == "widget":
+            self.set_widget_size(str(data.get("text", "")))
         elif action == "theme" and str(data.get("text", "")).strip():
             on_theme = getattr(self, "on_theme", None)  # colour picked in the HUD
             if on_theme:
@@ -479,8 +470,8 @@ class HUD:
     # ------------------------------------------------------------------------- JOEL -> page
     def _snapshot_batch(self):
         s = self.snapshot
-        batch = [["reset", None], ["mini", self.mini]]
-        for kind in ("ui_prefs", "theme", "info", "reminders", "news", "stats", "notes", "memory", "habits", "setup"):
+        batch = [["reset", None], ["mini", self.mini], ["widget", self.widget["size"]]]
+        for kind in ("ui_prefs", "theme", "info", "reminders", "news", "stats", "memory", "habits", "setup", "accounts", "mail", "agenda", "diary", "tasks", "clips", "workspaces", "laptop"):
             if kind in s:
                 batch.append([kind, s[kind]])
         batch += [[kind, text, True] for kind, text in s["log"]]  # True = history, don't animate
@@ -496,7 +487,9 @@ class HUD:
             s["log"] = []
         elif kind == "info" and isinstance(value, dict):
             s.setdefault("info", {}).update(value)
-        elif kind in ("state", "theme", "reminders", "news", "stats", "notes", "memory", "habits", "setup"):
+        elif kind == "neural":  # changed on the phone
+            s["ui_prefs"] = {**s.get("ui_prefs", {}), "neural": value}
+        elif kind in ("state", "theme", "reminders", "news", "stats", "memory", "habits", "setup", "accounts", "mail", "agenda", "diary", "tasks", "clips", "workspaces", "laptop"):
             s[kind] = value
 
     def _broadcast(self, batch):
@@ -527,15 +520,10 @@ class HUD:
         self._remember("memory", state)
         self._broadcast([["memory", state]])
 
-    def _notes_changed(self):
-        notes = read_notes()
-        self._remember("notes", notes)
-        self._broadcast([["notes", notes]])
-
     def _pump(self):
         """Move JOEL's events to the page ~25 times a second (mic levels merged into one)."""
         next_stats = 0
-        notes_mtime = memory_mtime = None
+        memory_mtime = None
         while not self.closing.is_set():
             batch, level = [], None
             try:
@@ -563,15 +551,6 @@ class HUD:
                          "battery": self.stats.battery, "charging": self.stats.charging}
                 self._remember("stats", stats)
                 batch.append(["stats", stats])
-                try:  # notes added by voice show up in the Notes panel too
-                    mtime = NOTES_FILE.stat().st_mtime if NOTES_FILE.exists() else 0
-                except OSError:
-                    mtime = notes_mtime
-                if mtime != notes_mtime:
-                    notes_mtime = mtime
-                    notes = read_notes()
-                    self._remember("notes", notes)
-                    batch.append(["notes", notes])
                 try:  # memory saved by voice (or suggested) shows up in the Memory panel
                     memory_files = BASE / "data" / "memory.json", BASE / "data" / "memory_suggestions.json"
                     stamp = tuple(f.stat().st_mtime if f.exists() else 0 for f in memory_files)
@@ -709,6 +688,10 @@ class HUD:
         if self.closing.is_set() and self.process is None:
             return
         self.closing.set()
+        try:
+            self._remember_widget_place()
+        except Exception as _err:
+            errlog.note('hud_web.HUD.close_widget', _err)
         process, self.process = self.process, None
         try:
             self.PID_FILE.unlink()
@@ -724,54 +707,102 @@ class HUD:
         except Exception as _err:
             errlog.note('hud_web.HUD.close', _err)
 
-    # ------------------------------------------------------------------------- mini mode
+    # ------------------------------------------------------------------------- widget (mini mode)
     def set_mini(self, mini):
-        """Small always-on-top reactor in the top-right corner (right-click the reactor to switch back)."""
-        self.mini = bool(mini)
-        self._broadcast([["mini", self.mini]])
-        if SYSTEM == "Darwin":
-            self._mac_mini()
+        """The JOEL widget (right-click it to switch back): a small always-on-top window, which opens in the
+        size and place you last left it."""
+        was, self.mini = self.mini, bool(mini)
+        if self.mini != was:
+            if SYSTEM == "Darwin":
+                self._mac_mini()
+            elif SYSTEM == "Windows":
+                try:
+                    self._windows_widget(opening=self.mini)
+                except Exception as error:
+                    print(f"[hud] widget: {type(error).__name__}: {error}")
+                    self.mini = False      # never leave the full-size window showing the small layout
+        self._broadcast([["mini", self.mini], ["widget", self.widget["size"]]])
+
+    def set_widget_size(self, size):
+        """One of WIDGET_SIZES, picked with the buttons on the widget. Dragging its edges works too."""
+        if size not in WIDGET_SIZES or not self.mini:
             return
-        if SYSTEM != "Windows":
-            return
+        self.widget = {"size": size, "rect": None}
+        self._save_widget()
+        self._broadcast([["widget", size]])
         try:
-            import ctypes
-            from ctypes import wintypes
-            user32 = ctypes.windll.user32
-            found = []
-
-            @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-            def check(hwnd, _):
-                length = user32.GetWindowTextLengthW(hwnd)
-                if length and user32.IsWindowVisible(hwnd):
-                    buffer = ctypes.create_unicode_buffer(length + 1)
-                    user32.GetWindowTextW(hwnd, buffer, length + 1)
-                    if buffer.value.startswith(TITLE):
-                        found.append(hwnd)
-                return True
-
-            user32.EnumWindows(check, 0)
-            if not found:
-                return
-            hwnd = found[0]
-            scale = (user32.GetDpiForWindow(hwnd) or 96) / 96
-            topmost, not_topmost, show = wintypes.HWND(-1), wintypes.HWND(-2), 0x0040
-            if self.mini:
-                rect = wintypes.RECT()
-                user32.GetWindowRect(hwnd, ctypes.byref(rect))
-                self._full_rect = (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
-                w, h = int(MINI_SIZE[0] * scale), int(MINI_SIZE[1] * scale)
-                work = wintypes.RECT()
-                user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(work), 0)  # screen minus taskbar
-                user32.SetWindowPos(hwnd, topmost, work.right - w - int(20 * scale), work.top + int(20 * scale),
-                                    w, h, show)
-            else:
-                x, y, w, h = getattr(self, "_full_rect", (100, 60, int(FULL_SIZE[0] * scale), int(FULL_SIZE[1] * scale)))
-                user32.SetWindowPos(hwnd, not_topmost, x, y, w, h, show)
+            if SYSTEM == "Darwin":
+                self._mac_mini(resize=True)
+            elif SYSTEM == "Windows":
+                self._windows_widget(resize=True)
         except Exception as error:
-            print(f"[hud] mini mode: {error}")
+            print(f"[hud] widget: {error}")
 
-    def _mac_mini(self):
+    def _save_widget(self):
+        try:
+            import features
+            features.save_setting("widget", self.widget)
+        except Exception as error:
+            errlog.note("hud_web.HUD._save_widget", error)
+
+    def _remember_widget_place(self):
+        """Windows: keep where the widget is now (and any size it was dragged to) for next time."""
+        if SYSTEM != "Windows" or not self.mini:
+            return
+        hwnd = self._find_window()
+        if hwnd:
+            self.widget["rect"] = self._window_rect(hwnd)
+            self._save_widget()
+
+    @staticmethod
+    def _window_rect(hwnd):
+        import ctypes
+        from ctypes import wintypes
+        rect = wintypes.RECT()
+        ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        return [rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top]
+
+    def _windows_widget(self, opening=False, resize=False):
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        hwnd = self._find_window()
+        if not hwnd:
+            return
+        scale = (user32.GetDpiForWindow(hwnd) or 96) / 96
+        topmost, not_topmost, show = wintypes.HWND(-1), wintypes.HWND(-2), 0x0040
+        now = self._window_rect(hwnd)
+        if not opening and not resize:  # back to the full HUD
+            if now[0] > -30000:         # (a minimised window reports a place far off the screen)
+                self.widget["rect"] = now
+                self._save_widget()
+            x, y, w, h = getattr(self, "_full_rect", None) or (100, 60, int(FULL_SIZE[0] * scale), int(FULL_SIZE[1] * scale))
+            user32.SetWindowPos(hwnd, not_topmost, x, y, w, h, show)
+            if getattr(self, "_was_maximised", False):
+                user32.ShowWindow(hwnd, 3)
+            return
+        if opening:
+            self._was_maximised = bool(user32.IsZoomed(hwnd))
+            if self._was_maximised:
+                user32.ShowWindow(hwnd, 9)  # a maximised window can't be made small until it's restored
+            self._full_rect = self._window_rect(hwnd)
+        w, h = (int(v * scale) for v in WIDGET_SIZES[self.widget["size"]])
+        work = wintypes.RECT()
+        user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(work), 0)  # screen minus taskbar
+        x, y = work.right - w - int(20 * scale), work.top + int(20 * scale)
+        if resize:  # keep the top-right corner where it is, but stay on the screen
+            x, y = now[0] + now[2] - w, now[1]
+            left, top = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)  # all screens together
+            right, bottom = left + user32.GetSystemMetrics(78), top + user32.GetSystemMetrics(79)
+            x, y = max(left, min(x, right - w)), max(top, min(y, bottom - h))
+        else:
+            saved = self.widget.get("rect")
+            if saved and user32.MonitorFromRect(ctypes.byref(wintypes.RECT(
+                    saved[0], saved[1], saved[0] + saved[2], saved[1] + saved[3])), 0):  # 0 = that screen is gone
+                x, y, w, h = saved
+        user32.SetWindowPos(hwnd, topmost, x, y, w, h, show)
+
+    def _mac_mini(self, resize=False):
         """Mac: shrink the HUD's own browser window to the top-right corner (and back again)."""
         process = self.process
         if not find_browser() or process is None or process.poll() is not None:
@@ -780,13 +811,14 @@ class HUD:
             import macos
             target = f"(first application process whose unix id is {process.pid})"
             window = f"((first window whose name starts with {macos.quote(TITLE)}) of {target})"
-            if self.mini:
+            if self.mini and not resize:
                 out = macos._system_events(f"set p to position of {window}\nset s to size of {window}\n"
                                            "return ((item 1 of p) as text) & \",\" & ((item 2 of p) as text) & \",\" & "
                                            "((item 1 of s) as text) & \",\" & ((item 2 of s) as text)", timeout=6)
                 self._full_rect = [int(float(v)) for v in out.split(",")]
+            if self.mini:
                 left, top, right, _bottom = macos.screen_bounds()
-                w, h = MINI_SIZE
+                w, h = WIDGET_SIZES[self.widget["size"]]
                 macos._system_events(f"set size of {window} to {{{w}, {h}}}\n"
                                      f"set position of {window} to {{{right - w - 20}, {top + 12}}}")
             else:

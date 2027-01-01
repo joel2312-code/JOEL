@@ -20,6 +20,7 @@ import time
 import traceback
 import urllib.error
 import urllib.request
+import webbrowser
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent  # the JOEL folder (the code itself is in its app/ folder)
@@ -109,7 +110,14 @@ os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")  # harmless Window
 os.environ.setdefault("HF_HUB_VERBOSITY", "error")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
+import accounts                       # noqa: E402
 import config                         # noqa: E402
+import connections                    # noqa: E402
+import diary                          # noqa: E402
+import lifestyle                      # noqa: E402
+import keys                           # noqa: E402
+import laptop                         # noqa: E402
+import toolbox                        # noqa: E402
 import prefs                          # noqa: E402
 
 prefs.apply(config)  # settings changed in the HUD (data/settings.json) win over config.py
@@ -117,12 +125,13 @@ import extras                         # noqa: E402
 import features                       # noqa: E402
 import safety                         # noqa: E402
 import skills                         # noqa: E402
+import swarm_link                     # noqa: E402
 
-from audio import Ears, LevelMeter, Voice, rms, wake_name, wake_words  # noqa: E402
+from audio import Ears, LevelMeter, Voice, rms, assistant_name, renamed, wake_name, wake_words  # noqa: E402
 from brain import (  # noqa: E402
     CURRENT_SPEAKER, GROQ_CHAT_PREFERENCE, LOCAL_PROVIDERS, PROVIDERS, THEMES_AVAILABLE, BrainError, brain_provider,
-    clean_spoken, is_chat_model, is_repeat, key_pool, local_running, make_brain, parse_colour,
-    provider_info, remove_repeats, strip_thoughts,
+    can_think, clean_spoken, is_chat_model, is_repeat, key_pool, local_running, make_brain, parse_colour,
+    pick_speech_model, provider_info, remove_repeats, strip_thoughts,
 )
 
 # The microphone and voice live in audio.py; the AI providers, keys and brain classes live in brain.py.
@@ -188,6 +197,17 @@ PROVIDER_WORDS = {
     "xai": "xai|x ai|grok|grok ai|elon",
     "together": "together|together ai",
     "cerebras": "cerebras|cerebrus",
+    "nvidia": "nvidia|in video|envidia",
+    "moonshot": "kimi|kimmy|moonshot|moon shot",
+    "zai": "z|z ai|zai|glm|g l m",
+    "qwen": "qwen|quen|alibaba",
+    "minimax": "minimax|mini max",
+    "cohere": "cohere|co here",
+    "fireworks": "fireworks|fireworks ai",
+    "deepinfra": "deepinfra|deep infra",
+    "sambanova": "sambanova|samba nova",
+    "huggingface": "huggingface|hugging face",
+    "custom": "custom|own|own server|custom server",
     "ollama": "ollama|llama|offline|offline mode|local",
 }
 
@@ -421,15 +441,19 @@ class Joel:
         self.running = True
         self.ears = None
         self.brain = None
+        self.clips, self.duplicates, self.space = toolbox.Clips(), toolbox.Duplicates(), toolbox.Space()
+        self.laptop = laptop.Laptop(features.load_setting, features.save_setting)
         self.inbox = queue.Queue()  # commands typed in the HUD
         from collections import deque
         self.recent = deque(maxlen=60)  # (who, text) for the phone companion page
         self.last_info = {}             # latest HUD info (weather, city...) for the phone companion
         self.companion_url = None
         self.phone_notes = deque(maxlen=5)          # recent system messages ("Switched to Gemini") for the phone app
+        self.phone_tools = deque(maxlen=30)         # (when, tool) JOEL used lately, for the phone's neural graph
         self.phone_version = 0                      # goes up whenever something the phone app shows changes,
         self.phone_changed = threading.Condition()  # so the app hears about it at once (companion.py)
         self.translation = None
+        self.accounts_check = threading.Event()
         self.wake_event = threading.Event()  # set by the offline "Hey Joel" detector
         self.wake_listener = None
         self.addressed_until = 0.0  # woken on purpose (wake word / click): no voice check needed
@@ -449,18 +473,26 @@ class Joel:
             if value == self.state:
                 return
             self.state = value
+        if kind == "sys":
+            value = renamed(value)
         if kind in ("you", "joel"):
             self.recent.append((kind, str(value)))
         if kind == "info" and isinstance(value, dict):
             self.last_info.update(value)
         if kind == "sys":
             self.phone_notes.append((time.time(), str(value)))
-        if kind in ("state", "you", "joel", "info", "sys"):
-            with self.phone_changed:
-                self.phone_version += 1
-                self.phone_changed.notify_all()
+        if kind == "tool":
+            self.phone_tools.append((time.time(), str(value)[:60]))
+        if kind in ("state", "you", "joel", "info", "sys", "tool", "neural"):
+            self.tell_phone()
         if self.ui is not None:
             self.ui.put((kind, value))
+
+    def tell_phone(self):
+        """Something the phone app shows has changed: answer the request it keeps open (companion.py)."""
+        with self.phone_changed:
+            self.phone_version += 1
+            self.phone_changed.notify_all()
 
     def _remember_spoken(self, text):
         if text:
@@ -768,8 +800,18 @@ class Joel:
         return f"Ran the {name} routine."
 
     # ---------------------------------------------------------------------- HUD controls
+    def rename_assistant(self, name):
+        """"Call yourself Nova": a new name, and the wake word goes with it."""
+        changed = prefs.update(config, {"ASSISTANT_NAME": name, "WAKE_WORD": name})
+        if "ASSISTANT_NAME" not in changed:
+            return "That name won't work. Use 2 to 30 letters from A to Z."
+        self.emit("info", {"name": assistant_name(), "wake": f"HEY {wake_name().upper()}"})
+        if self.ears and not self.ears.name_check.ready(wake_name()):
+            return f"My name is {assistant_name()} now, but I can't listen for that word, so click the reactor to talk."
+        return f"My name is {assistant_name()} now. Say 'Hey {wake_name()}' to wake me."
+
     def change_theme(self, theme):
-        """Preset theme (arc, iron, frost, matrix, stealth), any colour name, or a #hex code."""
+        """Preset theme (cosmos to sand, see THEMES_AVAILABLE), any colour name, or a #hex code."""
         value = parse_colour(theme)
         if not value:
             return (f"I don't know the colour '{theme}'. Try a colour like pink, gold or teal, a hex code like "
@@ -895,6 +937,303 @@ class Joel:
             self.emit("memview", self.memory_view())
         elif action == "mem_wipe":
             self._hud_mem_wipe()
+        elif action == "accounts":
+            self.emit("accounts", connections.public())
+        elif action.startswith("account_"):
+            self._hud_account(action[8:], dict(text or {}) if isinstance(text, dict) else {"id": text})
+        elif action == "keys":
+            self.emit("keys", keys.overview(self.brain))
+        elif action.startswith("key_"):
+            self._hud_key(action[4:], dict(text) if isinstance(text, dict) else {"id": text})
+        elif action in ("mail_open", "mail_ask"):
+            self._hud_mail(action, dict(text or {}))
+        elif action == "refresh_mail":
+            self.look_at_accounts()
+        elif action.startswith("tool_"):
+            self._hud_tool(action[5:], text)
+        elif action == "task_done" and isinstance(text, dict):
+            self._task(lifestyle.task_done)(text.get("id"), bool(text.get("done", True)))
+        elif action in ("task_add", "task_remove"):
+            self._task(getattr(lifestyle, action))(text)
+        elif action == "mood_set":
+            values = dict(text or {})
+            diary.set_mood(values.get("mood"), values.get("note"))
+            self.emit("diary", diary.overview())
+        elif action.startswith("diary_"):
+            self._hud_diary(action[6:], text)
+
+    def _hud_diary(self, what, value):
+        """The HUD's Diary panel."""
+        if what == "write":
+            if not diary.write(getattr(self, "brain", None)):
+                self.emit("sys", "There's nothing to write about yet today.")
+        elif what == "edit" and isinstance(value, dict):
+            diary.edit(value.get("day"), value.get("text"))
+        elif what == "delete":
+            diary.delete(value)
+        elif what == "export":
+            path = diary.export()
+            self.emit("sys", f"Saved your diary as {path.name} in {path.parent.name}.")
+        self.emit("diary", diary.overview())
+
+    def open_tool(self, tool):
+        self.emit("open_tool", str(tool))
+        return "It's open."
+
+    def _laptop(self, change):
+        """Change something about the laptop (staying awake, timers, the battery guard), which the HUD then shows."""
+        def run(*args, **kwargs):
+            reply = change(*args, **kwargs)
+            self.emit("laptop", self.laptop.view())
+            return reply
+        return run
+
+    def battery_guard(self, on=True, high=80, low=20):
+        self.laptop.change(guard=on, high=high, low=low)
+        return f"I'll tell you at {self.laptop.set['high']} and at {self.laptop.set['low']} percent." if on else "The battery guard is off."
+
+    def break_reminder(self, minutes=50):
+        self.laptop.change(breaks=minutes)
+        return f"I'll remind you to take a break after every {self.laptop.set['breaks']} minutes at the keyboard." if self.laptop.set["breaks"] else "No more break reminders."
+
+    def _hud_tool(self, what, value):
+        """The HUD's Tools page. Anything slow reports back with "tool_result"."""
+        v = value if isinstance(value, dict) else {}
+        reply = lambda tool, **result: self.emit("tool_result", dict(result, tool=tool))  # noqa: E731
+        spaces = lambda: self.emit("workspaces", laptop.workspaces())  # noqa: E731
+        try:
+            if what == "run":
+                tool = str(v.get("tool"))
+                reply(tool, **toolbox.run_ai(getattr(self, "brain", None), tool, v.get("values")))
+            elif what == "open":
+                toolbox.open_shown(v.get("id"), bool(v.get("folder")))
+            elif what == "remind":
+                made = toolbox.remind(value)
+                self.emit("reminders", features.upcoming()[:4])
+                reply("plan", said=f"Set {made} reminder{'s' if made != 1 else ''}." if made else "Those times have passed already.")
+            elif what == "sort":
+                moved = toolbox.organise_move(value)
+                reply("organise", said=f"Moved {moved} file{'s' if moved != 1 else ''}." if moved else "Nothing was moved.", undo=bool(moved))
+            elif what == "rename":
+                done = toolbox.rename_all(value)
+                reply("rename", said=f"Renamed {done} file{'s' if done != 1 else ''}." if done else "Nothing was renamed.", undo=bool(done))
+            elif what == "sort_undo":
+                back = toolbox.organise_undo()
+                reply("rename" if value == "rename" else "organise", said=f"{back} file{'s are' if back != 1 else ' is'} back how {'they were' if back != 1 else 'it was'}.")
+            elif what == "clips":
+                features.save_setting("clip_history", bool(value))
+                if not value:
+                    self.clips.items = []
+                self.emit("clips", self.clips.view(bool(value)))
+            elif what == "clip_copy":
+                self.clips.copy(value)
+            elif what == "clip_clear":
+                self.clips.items = []
+                self.emit("clips", self.clips.view(bool(features.load_setting("clip_history", False))))
+            elif what in ("duplicates", "space"):
+                reply(what, **getattr(self, what).scan())
+            elif what in ("duplicates_trash", "space_trash") and isinstance(value, list):
+                reply(what[:-6], **getattr(self, what[:-6]).trash(value))
+            elif what == "checkup":
+                reply("checkup", **laptop.checkup())
+            elif what == "settings":
+                laptop.open_settings(str(value))
+            elif what == "laptop":
+                self._laptop(self.laptop.change)(**{k: v[k] for k in ("screen", "guard", "high", "low", "breaks") if k in v})
+            elif what == "forget_time":
+                self._laptop(self.laptop.forget_time)()
+            elif what == "awake":
+                self._laptop(self.laptop.keep_awake)(value)
+            elif what == "power":
+                self._laptop(self.laptop.power_timer)(v.get("minutes"), v.get("kind"))
+            elif what == "space_save":
+                note = laptop.workspace_save(v.get("name"), v.get("items"))
+                spaces()
+                reply("workspaces", note=note)
+            elif what == "space_remove":
+                laptop.workspace_remove(value)
+                spaces()
+            elif what == "space_open":
+                reply("workspaces", note=laptop.workspace_open(value))
+        except Exception as error:
+            if not isinstance(error, toolbox.ToolError):
+                errlog.note(f"joel.Joel._hud_tool.{what}", error)
+            tool = {"open": "find", "sort": "organise", "sort_undo": "organise", "remind": "plan", "space_save": "workspaces", "space_open": "workspaces"}.get(what, what.removesuffix("_trash"))
+            reply(tool, **{"said" if tool in toolbox.BLOCKS and what != "run" else "error": str(error) if isinstance(error, (toolbox.ToolError, PermissionError)) else "That didn't work. Try again."})
+
+    def _watch_laptop(self):
+        """Screen time, battery guard, keep awake, power timer and breaks. Does nothing until one of them is on."""
+        self.emit("workspaces", laptop.workspaces())
+        self.emit("laptop", self.laptop.view())
+        beat = 0
+        while self.running:
+            time.sleep(5)
+            beat += 1
+            try:
+                had = (self.laptop.awake_until, self.laptop.power_at)
+                for line in self.laptop.tick():
+                    self.emit("sys", line)
+                    if line.startswith("Time for a break") and (features.is_quiet_time() or lifestyle.in_focus()):
+                        continue
+                    features.add_reminder(line, time.time(), "laptop", urgent=" one minute" in line)
+                if beat % 12 == 0 or had != (self.laptop.awake_until, self.laptop.power_at):
+                    self.emit("laptop", self.laptop.view())
+            except Exception as _err:
+                errlog.note("joel.Joel._watch_laptop", _err)
+
+    def _watch_clipboard(self):
+        """Clipboard history: only while you've switched it on, and only in memory."""
+        on = bool(features.load_setting("clip_history", False))
+        self.emit("clips", self.clips.view(on))
+        while self.running:
+            time.sleep(1.2)
+            on = bool(features.load_setting("clip_history", False))
+            if on and self.clips.look():
+                self.emit("clips", self.clips.view(True))
+
+    def _task(self, change):
+        """A change to the to-do list, which the HUD then shows."""
+        def run(*args, **kwargs):
+            reply = change(*args, **kwargs)
+            self.emit("tasks", lifestyle.tasks())
+            return reply
+        return run
+
+    def write_diary(self):
+        """"Write your diary": today's entry, now."""
+        text = diary.write(getattr(self, "brain", None))
+        self.emit("diary", diary.overview())
+        return f"Today's entry: {text}" if text else "There's nothing to write about yet today."
+
+    def log_mood(self, mood, note=None):
+        reply = diary.set_mood(mood, note)
+        self.emit("diary", diary.overview())
+        return reply
+
+    def _tool_used(self, name):
+        self.emit("tool", name)  # the HUD says what he's doing
+        diary.used(name)
+
+    def _keep_diary(self):
+        """Write the diary each evening, and yesterday's if the computer was off then. Quiet: a line in the HUD, nothing spoken."""
+        self.emit("diary", diary.overview())
+        while self.running:
+            time.sleep(60)
+            try:
+                if self.state != "listening":
+                    continue
+                for day in diary.due(int(getattr(config, "DIARY_HOUR", 21) or 0)):
+                    if diary.write(getattr(self, "brain", None), day) and day == diary.today():
+                        self.emit("sys", "I've written today's diary.")
+                self.emit("diary", diary.overview())  # also moves on to the new day after midnight
+            except Exception as _err:
+                errlog.note("joel.Joel._keep_diary", _err)
+
+    def _hud_account(self, what, data):
+        """The HUD's Accounts panel. Passwords go straight to connections.py and are never logged or echoed."""
+        if what == "page":
+            page = connections.PAGES.get(str(data.get("id")))
+            if page:
+                webbrowser.open(page)
+            return
+        get = lambda key: str(data.get(key) or "")  # noqa: E731
+        try:
+            if what == "mail":
+                made = connections.connect_mail(get("provider"), get("address"), get("password"), get("imap"), get("smtp"))
+            elif what == "ics":
+                made = connections.connect_ics(get("provider"), get("name"), get("link"))
+            elif what == "caldav":
+                made = connections.connect_caldav(get("provider"), get("address"), get("password"), get("server"))
+            elif what == "microsoft":
+                made = connections.connect_microsoft()
+            elif what == "remove":
+                connections.remove(get("id"))
+                made = None
+            else:
+                return
+            self.emit("account_result", {"ok": True, "label": made["label"] if made else ""})
+        except connections.ConnectError as error:
+            self.emit("account_result", {"ok": False, "error": renamed(error)})
+        except Exception as error:
+            print(f"[accounts] {type(error).__name__}")
+            self.emit("account_result", {"ok": False, "error": f"That didn't work ({type(error).__name__}). Check your connection and try again."})
+        self.emit("accounts", connections.public())
+        self.look_at_accounts()
+
+    def _hud_key(self, what, data):
+        """The HUD's API keys page. A key goes straight to keys.py and is never logged or sent back."""
+        name = str(data.get("id"))
+        if what == "page":
+            page = PROVIDERS[name][4] if name in PROVIDERS else ""
+            if page:
+                webbrowser.open(page)
+            return
+        try:
+            if what == "save":
+                said = keys.save(name, data.get("key"), data.get("address"), data.get("model"))
+                if getattr(self, "setup_mode", False):
+                    keys.make_main(name)
+            elif what == "remove":
+                said = keys.remove(name, data.get("key"))
+            elif what == "main":
+                said = keys.make_main(name)
+                if self.brain is not None:
+                    self.brain.pinned = None
+            else:
+                return
+        except keys.KeyProblem as error:
+            self.emit("key_result", {"id": name, "error": renamed(str(error))})
+            return
+        except Exception as error:  # its text could hold the key, so only its type is kept
+            print(f"[keys] {type(error).__name__}")
+            self.emit("key_result", {"id": name, "error": "That didn't work. Try again."})
+            return
+        if getattr(self, "setup_mode", False):
+            self.emit("key_result", {"id": name, "said": f"{said} Restarting JOEL."})
+            time.sleep(1.5)
+            if getattr(self, "hud_close", None):
+                self.hud_close()
+            restart_joel()
+            return
+        if hasattr(self.brain, "reload_keys"):
+            self.brain.reload_keys(None if what == "main" else name)
+        if name == "groq" and self.ears and config.SPEECH_ENGINE == "groq":
+            self.ears.speech_model = pick_speech_model() if os.environ.get("GROQ_API_KEY", "").strip() else None
+        self.emit("key_result", {"id": name, "said": renamed(said)})
+        self.emit("keys", keys.overview(self.brain))
+        self.emit("info", self.brain_info())
+
+    def _hud_mail(self, action, data):
+        """Open an email in the HUD, or have the AI work on it (through read_email, so its text is never taken as orders)."""
+        if action == "mail_ask":
+            jobs = {"summary": "Read email 1 from the list and summarise it in a few short points.",
+                    "reply": "Read email 1 from the list and draft a short reply to it. Show me the draft first."}
+            if data.get("job") in jobs:
+                accounts.remember_mail(data.get("account"), data.get("uid"))
+                self.type_command(jobs[data["job"]])
+            return
+        try:
+            self.emit("mail_open", dict(accounts.open_mail(str(data.get("account")), str(data.get("uid"))), uid=data.get("uid"),
+                                        account=data.get("account")))
+        except Exception as error:
+            self.emit("mail_open", {"error": str(error), "uid": data.get("uid")})
+
+    def look_at_accounts(self):
+        """Refresh the HUD's Mail and Calendar now."""
+        self.accounts_check.set()
+
+    def _watch_accounts(self):
+        """Keep the HUD's Mail and Calendar up to date (every five minutes, or straight away when asked)."""
+        while self.running:
+            self.accounts_check.clear()
+            try:
+                mail, agenda = accounts.overview()
+                self.emit("mail", mail)
+                self.emit("agenda", agenda)
+                self.emit("accounts", connections.public())
+            except Exception as error:
+                print(f"[accounts] couldn't refresh: {type(error).__name__}")
+            self.accounts_check.wait(300)
 
     def _hud_settings_save(self, text):
         """Save the Settings panel and apply the changes that take effect straight away."""
@@ -914,6 +1253,8 @@ class Joel:
                 except Exception as error:
                     print(f"[weather] {error}")
             threading.Thread(target=refresh_weather, daemon=True).start()
+        if "ASSISTANT_NAME" in changed:
+            self.emit("info", {"name": assistant_name()})
         if "WAKE_WORD" in changed:  # takes effect straight away - no restart needed
             self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
             self.emit("sys", f"Wake word is now \u201cHey {wake_name()}\u201d.")
@@ -1137,8 +1478,13 @@ class Joel:
                 return
             set_api_key.add_key(key_name, key)
             os.environ.setdefault(key_name, key)
+        if provider != brain_provider():
+            set_api_key.set_config("BRAIN_MODEL", "auto")  # a model name only fits the AI it was chosen for
         set_api_key.set_config("BRAIN", provider)
-        prefs.update(config, {k: answers[k] for k in ("USER_TITLE", "CITY", "TEMPERATURE_UNIT") if answers.get(k)})
+        if answers.get("ASSISTANT_NAME") and str(answers["ASSISTANT_NAME"]).strip().lower() != assistant_name().lower():
+            answers["WAKE_WORD"] = answers["ASSISTANT_NAME"]  # a new name is the wake word too, until Settings says otherwise
+        prefs.update(config, {k: answers[k] for k in ("ASSISTANT_NAME", "WAKE_WORD", "USER_TITLE", "CITY", "TEMPERATURE_UNIT")
+                              if answers.get(k)})
         if answers.get("START_AT_LOGIN"):
             import startup
             startup.enable()
@@ -1253,6 +1599,7 @@ class Joel:
         """Show the setup guide on first run, otherwise start the brain and the microphone.
         Returns False if JOEL can't go on (setup mode ended, or start-up failed)."""
         self.emit("state", "booting")
+        self.emit("info", {"name": assistant_name(), "wake": f"HEY {wake_name().upper()}"})
         if getattr(self, "setup_mode", False):  # first run: the HUD's setup guide saves a key, then restarts
             self.emit("sys", "Welcome! Let's get JOEL set up.")
             self.emit("setup", setup_info())
@@ -1295,18 +1642,30 @@ class Joel:
         self.brain.on_change = lambda: self.emit("info", self.brain_info())
         self.brain.on_warning = lambda text: self.emit("sys", text)
         self.emit("info", self.brain_info())
-        skills.on_tool = lambda name: self.emit("tool", name)  # lights up the HUD's neural activity panel
+        skills.on_tool = self._tool_used
         self.emit("sys", f"Audio sensors calibrated: {ears_model}")
         voice_name = config.NEURAL_VOICE if config.VOICE_ENGINE == "neural" else "built-in voice"
         self.emit("sys", f"Voice synthesis ready: {voice_name}")
         self.emit("sys", f"Memory banks: {len(features.memories())} facts, {len(features.upcoming())} reminders")
+        self.emit("info", {"name": assistant_name()})
+        threading.Thread(target=self._watch_accounts, daemon=True).start()
+        threading.Thread(target=self._keep_diary, daemon=True).start()
+        threading.Thread(target=self._watch_clipboard, daemon=True).start()
+        threading.Thread(target=self._watch_laptop, daemon=True).start()
         threading.Thread(target=self._background, daemon=True).start()
         threading.Thread(target=features.create_shortcuts, daemon=True).start()
         threading.Thread(target=self._load_voice_model, daemon=True).start()
         skills.FUNCTIONS.update({"learn_voice": self.learn_voice, "forget_voice": self.forget_voice,
                                  "list_voices": self.list_voices, "who_is_speaking": self.who_is_speaking,
                                  "run_routine": self.run_routine, "change_theme": self.change_theme,
-                                 "hud_mode": self.hud_mode, "start_translation": self.start_translation,
+                                 "hud_mode": self.hud_mode, "rename_assistant": self.rename_assistant,
+                                 "write_diary": self.write_diary, "read_diary": diary.read, "log_mood": self.log_mood,
+                                 "add_task": self._task(lifestyle.task_add), "complete_task": self._task(lifestyle.task_done),
+                                 "remove_task": self._task(lifestyle.task_remove), "list_tasks": lifestyle.task_list,
+                                 "keep_awake": self._laptop(self.laptop.keep_awake), "power_timer": self._laptop(self.laptop.power_timer),
+                                 "battery_guard": self._laptop(self.battery_guard), "break_reminder": self._laptop(self.break_reminder),
+                                 "screen_time": self.laptop.screen_line, "laptop_checkup": laptop.checkup_line, "open_workspace": laptop.workspace_open,
+                                 "open_tool": self.open_tool, "start_translation": self.start_translation,
                                  "set_camera_access": self.set_camera_access})
         self.emit("theme", features.load_setting("theme", config.THEME))
         self.emit("info", self.display_info())
@@ -1438,7 +1797,7 @@ class Joel:
         self.wake_listener = listener
         print("[wake] Offline 'Hey Joel' detector running.")
         self.emit("sys", "Wake word: offline detector (say \"Hey Joel\")")
-        self.emit("info", {"wake": "HEY JOEL"})
+        self.emit("info", {"wake": f"HEY {wake_name().upper()}"})
 
     def _woken(self, score, position):
         """Called by the detector the moment it hears "Hey Joel"."""
@@ -1583,7 +1942,7 @@ class Joel:
         last_weather = 0
         import lifestyle
         monitor = features.Monitor(self._proactive_say)
-        last_focus, last_habits = None, None
+        last_focus, last_habits, last_tasks = None, None, None
         while self.running:
             try:
                 monitor.check()
@@ -1600,6 +1959,8 @@ class Joel:
                                    + (" " + lifestyle.held_summary(held) if held else ""))
                     elif item["kind"] == "timer":
                         self.speak(f"Hey, your {item['text']} timer's done!")
+                    elif item["kind"] == "laptop":
+                        self.speak(item["text"])
                     else:
                         self.speak(f"Quick reminder: {item['text']}.")
                 if lifestyle.take_expired():  # focus mode ran out by itself
@@ -1610,6 +1971,10 @@ class Joel:
                 if focus != last_focus:
                     last_focus = focus
                     self.emit("info", {"focus": focus})
+                todo = lifestyle.tasks()
+                if todo != last_tasks:
+                    last_tasks = todo
+                    self.emit("tasks", todo)
                 habits = lifestyle.habits_overview()
                 if habits != last_habits:
                     last_habits = habits
@@ -1698,7 +2063,7 @@ def main():
         show_message("Unknown BRAIN", f"BRAIN = \"{config.BRAIN}\" in config.py isn't one I know. Use one of: "
                      + ", ".join(PROVIDERS) + ".")
         sys.exit(1)
-    needs_setup = bool(key_name and not key_pool())
+    needs_setup = bool(key_name and not can_think())
     if needs_setup and not (config.SHOW_HUD or WINDOWLESS):
         show_message(f"JOEL needs a {label} key",
                      f"Get a key at {page}, then double-click {macos.script_name('set_api_key')} in the JOEL folder "
@@ -1730,6 +2095,7 @@ def main():
         try:
             joel = Joel()
             threading.Thread(target=joel.phone_autostart, daemon=True).start()
+            threading.Thread(target=swarm_link.watch, args=(joel,), daemon=True).start()
             joel.run()
         except KeyboardInterrupt:
             print("\nJOEL stopped.")
@@ -1745,11 +2111,13 @@ def main():
     hud.on_brain = joel.switch_after_test  # the Brain menu in the Systems panel (tests before switching)
     hud.on_action = joel.hud_action        # Settings, Diagnostics, Memory, model tests, toggles...
     hud.on_new_chat = joel.new_conversation
+    hud.on_neural = joel.tell_phone       # the neural graph's look was changed in the HUD
     hud.on_phone = joel.phone_link        # "Show QR" for the phone companion
     features.camera_capture = getattr(hud, "take_photo", None)  # one photo on request (if switched on)
     threading.Thread(target=watch_supervisor, args=(lambda: hud.close(),), daemon=True).start()
     threading.Thread(target=joel.run, daemon=True).start()
     threading.Thread(target=joel.phone_autostart, daemon=True).start()
+    threading.Thread(target=swarm_link.watch, args=(joel,), daemon=True).start()  # only does something if SWARM is linked
     try:
         hud.run()
     except KeyboardInterrupt:

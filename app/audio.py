@@ -894,6 +894,18 @@ def wake_name():
     return (str(getattr(config, "WAKE_WORD", "") or "Joel")).strip() or "Joel"
 
 
+def assistant_name():
+    """What the assistant is called, as set in Settings. JOEL unless the user renamed him."""
+    return str(getattr(config, "ASSISTANT_NAME", "") or "JOEL").strip() or "JOEL"
+
+
+def renamed(text):
+    """JOEL's own fixed messages, with the name the user gave him."""
+    name, wake = assistant_name(), wake_name()
+    return re.sub(r"\bHey Joel\b|\bJOEL\b|J\.O\.E\.L\.|\bJoel\b",
+                  lambda m: f"Hey {wake}" if m.group().startswith("Hey") else m.group() if name.upper() == "JOEL" else name, str(text))
+
+
 def wake_words():
     """Spellings that count as the wake word in a transcript. "Joel" keeps its list of near-misses from config.py."""
     name = re.sub(r"\s+", " ", re.sub(r"[^\w\s']", " ", wake_name().lower())).strip()

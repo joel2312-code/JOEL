@@ -17,6 +17,7 @@ import random
 import re
 import threading
 import time
+import uuid
 from pathlib import Path
 
 import errlog
@@ -43,6 +44,62 @@ def _save(name, value):
 
 def _title():
     return str(getattr(config, "USER_TITLE", "sir") or "sir")
+
+
+# ============================================================================== TO DO
+def tasks():
+    """The to-do list, oldest first. Things ticked off disappear the day after."""
+    today = datetime.date.today().isoformat()
+    items = _load("tasks.json", [])
+    return [t for t in items if isinstance(t, dict) and t.get("text") and (not t.get("done") or t["done"] >= today)] if isinstance(items, list) else []
+
+
+def task_add(text):
+    text = " ".join(str(text or "").split())[:200]
+    if not text:
+        return "What should I add?"
+    with _lock:
+        items = tasks()
+        if any(t["text"].lower() == text.lower() and not t.get("done") for t in items):
+            return f"'{text}' is already on your list."
+        _save("tasks.json", (items + [{"id": uuid.uuid4().hex[:8], "text": text}])[-300:])
+    return f"Added '{text}' to your to-do list."
+
+
+def _find_task(which, items):
+    which = " ".join(str(which or "").lower().split())
+    exact = [t for t in items if which in (t["id"], t["text"].lower())]
+    return (exact or [t for t in items if which and which in t["text"].lower()] or [None])[0]
+
+
+def task_done(which, done=True):
+    with _lock:
+        items = tasks()
+        found = _find_task(which, [t for t in items if bool(t.get("done")) != bool(done)])
+        if not found:
+            return f"I can't find '{which}' on your to-do list."
+        if done:
+            found["done"] = datetime.date.today().isoformat()
+        else:
+            found.pop("done", None)
+        _save("tasks.json", items)
+    left = sum(not t.get("done") for t in items)
+    return f"Ticked off '{found['text']}'. {left} left." if done else f"'{found['text']}' is back on your list."
+
+
+def task_remove(which):
+    with _lock:
+        items = tasks()
+        found = _find_task(which, items)
+        if not found:
+            return f"I can't find '{which}' on your to-do list."
+        _save("tasks.json", [t for t in items if t is not found])
+    return f"Removed '{found['text']}'."
+
+
+def task_list():
+    left = [t["text"] for t in tasks() if not t.get("done")]
+    return "To do: " + "; ".join(left) if left else "Your to-do list is empty."
 
 
 # ============================================================================== FOCUS MODE

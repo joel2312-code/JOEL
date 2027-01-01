@@ -197,7 +197,8 @@ class SentenceSplitterTests(unittest.TestCase):
 
 class ColourTests(unittest.TestCase):
     def test_colours(self):
-        self.assertEqual(brain.parse_colour("the iron theme"), "iron")
+        self.assertEqual(brain.parse_colour("the lagoon theme"), "lagoon")
+        self.assertEqual(brain.parse_colour("the iron theme"), "ember")  # old names pick the closest new colour
         self.assertEqual(brain.parse_colour("#ABC"), "#aabbcc")
         self.assertEqual(brain.parse_colour("rgb(255, 0, 16)"), "#ff0010")
         self.assertEqual(brain.parse_colour("aqua colour"), "#00ffff")
@@ -427,7 +428,8 @@ class CompanionTests(unittest.TestCase):
         import threading
         import urllib.request
         joel = mock.Mock(state="listening", recent=[], last_info={}, phone_version=5,
-                         phone_changed=threading.Condition(), mic_off=False, voice=None, phone_notes=[])
+                         phone_changed=threading.Condition(), mic_off=False, voice=None, phone_notes=[],
+                         phone_tools=[])
         joel.brain_info.return_value = {"brain": "Gemini", "brains": [], "brain_id": "gemini"}
         with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"), \
                 mock.patch("features.upcoming", return_value=[]), mock.patch("lifestyle.habits_overview", return_value=[]), \

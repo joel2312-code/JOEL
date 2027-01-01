@@ -74,11 +74,12 @@ The full list of things to say is in the **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Quick start
 
-**Windows, the easiest way:** download `JOEL-Setup.exe` from the [latest release](https://github.com/joel2312-code/JOEL/releases/latest)
-and open it. It's one file with nothing to unzip: it gets Python and everything else for you (no admin rights needed), asks what
-you'd like to call him, and puts an icon on your Desktop. Open a newer one any time to update; your settings are kept.
+**Windows, the easiest way:** open [`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/blob/main/Install%20JOEL.bat), click
+the **Download raw file** button (the arrow at the top right of the file) and double-click what you downloaded. It gets JOEL, Python and
+everything else for you (no admin rights needed), starts him, and puts shortcuts on your Desktop and in the Start menu. Run it
+again any time to update; your settings are kept.
 (If Windows says "Windows protected your PC", click **More info → Run anyway** — the file isn't code-signed.)
-[`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat) still works too.
+If the [latest release](https://github.com/joel2312-code/JOEL/releases/latest) has a `JOEL-Setup.exe` under **Assets**, that works too.
 
 **You'll need:** Python 3.10 to 3.14 (3.15 isn't supported yet), a microphone, and an API key for at least one AI provider
 (a free [Groq key](https://console.groq.com/keys) is enough to start).

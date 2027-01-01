@@ -3,9 +3,7 @@
 ## Starting and stopping
 - **Start:** double-click the **JOEL** icon on your Desktop or in the Start menu (or `run_joel.bat`).
   On a Mac: open **JOEL** from Launchpad/Spotlight (or double-click `run_joel.command`).
-- **Close the window:** JOEL keeps running and listening in the tray / menu bar. Click his icon there, or his shortcut, to
-  open him again. (Settings can make closing the window quit him instead.)
-- **Stop:** right-click his tray icon and choose **Quit JOEL**, or say *"Joel, shut down"*.
+- **Stop:** close the HUD window, or say *"Joel, shut down"*.
 - **Troubleshooting:** `scripts/run_joel_debug.bat` starts him with a log window. The log is also saved in `joel.log`.
 
 ## Three ways to talk to him
@@ -97,7 +95,7 @@ Anything risky shows a pop-up — **Allow** or **Don't Allow** (the default; no 
 Menu › Behind the scenes › **Approvals history** lists every answer. JOEL never types or saves passwords, card or account numbers.
 
 ## The tray / menu-bar icon
-JOEL's icon (Windows: bottom-right tray, Mac: top menu bar) can open his window, restart him, open his log, switch
+JOEL's icon (Windows: bottom-right tray, Mac: top menu bar) can restart him, open his log, switch
 **Start at login** on or off, and quit. If JOEL crashes he restarts by himself.
 
 ## Connect your accounts

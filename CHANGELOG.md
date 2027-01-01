@@ -6,11 +6,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Changed
-- Closing JOEL's window no longer shuts him down. He keeps running and listening in the tray / menu bar; click his icon or his
-  shortcut to open him again, and right-click the icon to quit him. Settings has a switch for the old way.
-- joel.log says why JOEL closed.
-
 ### Fixed
 - Restart works again. After saving the first key, or choosing Restart JOEL in the tray menu, JOEL could close and not come back.
 

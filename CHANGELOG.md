@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **A setup wizard for Windows.** `JOEL-Setup.exe` installs JOEL without downloading anything, lets you pick your
+  name and his, updates an older JOEL without touching your settings, and adds an uninstaller.
+
 ### Fixed
 - Restart works again. After saving the first key, or choosing Restart JOEL in the tray menu, JOEL could close and not come back.
 

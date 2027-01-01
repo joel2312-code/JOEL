@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "app"), str(ROOT)]  # code in app/, config.py in the JOEL folder
 
 TEXT_SUFFIXES = {".py", ".md", ".txt", ".bat", ".sh", ".command", ".html", ".yml", ".yaml", ".toml", ".example"}
-SKIP_DIRS = {"venv", ".venv", "__pycache__", ".git", "data"}
+SKIP_DIRS = {"venv", ".venv", "__pycache__", ".git", "data", "work"}  # work: installer/build.py's scratch folder
 
 # Patterns that look like real credentials (not the empty placeholders in .env.example).
 SECRET_PATTERNS = [
@@ -74,6 +74,40 @@ class PrivacyTests(unittest.TestCase):
         for needed in (".env", "data/*", "joel.log"):
             with self.subTest(rule=needed):
                 self.assertIn(needed, rules)
+
+
+class SetupWizardTests(unittest.TestCase):
+    """installer/build.py packs JOEL for other people, so nothing personal may get in."""
+
+    def pack(self, extra):
+        import importlib.util
+        import shutil
+        import tempfile
+        spec = importlib.util.spec_from_file_location("installer_build", ROOT / "installer" / "build.py")
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        source = folder / "joel"
+        for name in ("app/joel.py", "supervisor.py", "config.py", "assets/joel.ico"):
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            (source / name).write_text("")
+        for name, text in extra.items():
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            (source / name).write_text(text)
+        build.copy_app(source, folder / "packed")
+        return {p.relative_to(folder / "packed").as_posix() for p in (folder / "packed").rglob("*") if p.is_file()}
+
+    def test_personal_files_stay_out(self):
+        packed = self.pack({".env": "x", "joel.log": "x", "data/settings.json": "{}", "data/plugins/mine.py": "",
+                            "app/debug.log": "x", "plugins/dice.py": "", "data/models/a.onnx": "x"})
+        self.assertEqual(packed, {"app/joel.py", "supervisor.py", "config.py", "assets/joel.ico", "plugins/dice.py",
+                                  "data/models/a.onnx"})
+
+    def test_keys_and_addresses_stop_the_build(self):
+        for text in ("gsk_" + "a" * 30, "someone.real" + "@" + "gmail.com"):
+            with self.subTest(text=text), self.assertRaises(SystemExit):
+                self.pack({"app/notes.py": text})
 
 
 class DocsTests(unittest.TestCase):

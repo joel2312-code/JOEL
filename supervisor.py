@@ -2,10 +2,10 @@
 JOEL's supervisor: starts JOEL, keeps him running, and puts an icon in the Windows tray / Mac menu bar.
 
   * If JOEL crashes he's restarted - up to 3 times in 10 minutes, then you get a message instead
-    of an endless loop. Quitting (closing the HUD, "Joel, shut down", or Quit in the icon menu)
-    never restarts him.
+    of an endless loop. Quitting ("Joel, shut down", or Quit in the icon menu) never restarts him.
+  * Closing JOEL's window leaves him running. Open JOEL in the icon menu, or his shortcut, opens it again.
   * Once a day it backs up his data (see maintenance.py) and trims oversized logs.
-  * The icon menu: Restart, Open log, Open JOEL's folder, Start at login, Quit.
+  * The icon menu: Open, Restart, Open log, Open JOEL's folder, Start at login, Quit.
 
 run_joel.bat / run_joel.command / the JOEL app all start JOEL through this file.
 (scripts/run_joel_debug.bat still starts app/joel.py directly, with its log on screen.)
@@ -29,6 +29,8 @@ DATA = BASE / "data"
 SYSTEM = platform.system()
 QUIT_FLAG = DATA / "control_quit"         # JOEL watches for these and closes himself cleanly
 RESTART_FLAG = DATA / "control_restart"
+SHOW_FLAG = DATA / "control_show"         # open JOEL's window, or bring it to the front
+TRAY_NOTE = DATA / "tray_note"            # JOEL's window was closed and he's still running
 RESTART_CODE = 3                          # JOEL exits with this to ask for a restart (e.g. after setup)
 CRASH_LIMIT, CRASH_WINDOW = 3, 600
 
@@ -72,6 +74,7 @@ class Supervisor:
         self.quitting = False
         self.crashes = []
         self.icon = None
+        self.told = False  # the "still running" note was shown
 
     # ---------------------------------------------------------------- JOEL process
     def _python(self):
@@ -83,12 +86,12 @@ class Supervisor:
         return str(exe)
 
     def _start(self):
-        for flag in (QUIT_FLAG, RESTART_FLAG):
+        for flag in (QUIT_FLAG, RESTART_FLAG, SHOW_FLAG, TRAY_NOTE):
             try:
                 flag.unlink()
             except OSError:
                 pass
-        env = dict(os.environ, JOEL_SUPERVISED="1")
+        env = dict(os.environ, JOEL_SUPERVISED="1", JOEL_TRAY="1" if self.icon is not None else "0")
         kwargs = {}
         if not ON_TERMINAL:
             env["JOEL_WINDOWLESS"] = "1"  # JOEL writes joel.log himself and shows errors in message boxes
@@ -138,7 +141,21 @@ class Supervisor:
             for _ in range(3600):
                 if self.quitting:
                     return
+                self._tray_note()
                 time.sleep(1)
+
+    def _tray_note(self):
+        """The first time the window is closed, say that JOEL is still running and how to quit him."""
+        if not TRAY_NOTE.exists():
+            return
+        try:
+            TRAY_NOTE.unlink()
+            if self.icon is not None and not self.told:
+                self.told = True
+                self.icon.notify("JOEL is still running and can still hear you. Click his icon here to open him, "
+                                 "or right-click it and choose Quit JOEL.", "JOEL")
+        except Exception as _err:
+            errlog.note('supervisor.Supervisor._tray_note', _err)
 
     # ---------------------------------------------------------------- menu actions
     def _ask_joel(self, flag, wait=8):
@@ -153,6 +170,9 @@ class Supervisor:
                 return
             time.sleep(0.1)
         child.terminate()
+
+    def show(self, *_):
+        ask_to_show()
 
     def restart(self, *_):
         threading.Thread(target=self._ask_joel, args=(RESTART_FLAG,), daemon=True).start()
@@ -190,6 +210,7 @@ class Supervisor:
         menu = pystray.Menu(
             item("J.O.E.L.", None, enabled=False),
             pystray.Menu.SEPARATOR,
+            item("Open JOEL", self.show, default=True),  # also what a click on the icon does
             item("Restart JOEL", self.restart),
             item("Open log", lambda *_: open_path(BASE / "joel.log")),
             item("Open JOEL's folder", lambda *_: open_path(BASE)),
@@ -219,6 +240,15 @@ class Supervisor:
             self._ask_joel(QUIT_FLAG)
 
 
+def ask_to_show():
+    """Have the JOEL that's running open his window."""
+    try:
+        DATA.mkdir(exist_ok=True)
+        SHOW_FLAG.write_text("1")
+    except OSError as _err:
+        errlog.note('supervisor.ask_to_show', _err)
+
+
 def already_supervised():
     try:
         import macos
@@ -234,6 +264,7 @@ def already_supervised():
 
 if __name__ == "__main__":
     if already_supervised():
-        log("JOEL is already running.")
+        log("JOEL is already running: opening his window.")
+        ask_to_show()
         sys.exit(0)
     Supervisor().run()

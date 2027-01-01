@@ -28,6 +28,7 @@ FIELDS = [
      "min": 0, "max": 30},
     {"key": "SOUND_EFFECTS", "label": "Sound effects", "type": "bool"},
     {"key": "PROACTIVE_ALERTS", "label": "Proactive alerts (battery, meetings...)", "type": "bool"},
+    {"key": "KEEP_IN_TRAY", "label": "Keep running when the window is closed", "type": "bool"},
     {"key": "NEWS_TICKER", "label": "News ticker", "type": "bool"},
     {"key": "DESK_CLOCK_MINUTES", "label": "Desk clock when idle (minutes, 0 = off)", "type": "number",
      "min": 0, "max": 120},

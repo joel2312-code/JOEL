@@ -12,6 +12,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - **A galaxy in the middle, with everything in orbit around it.** The seven panels around the screen are gone. The options sit around the
   galaxy, and the chat is right beside it with its own typing box. An option opens as a full page; the galaxy moves beside
   it, small and still live, and the options line up along the top. Settings and the other windows are pages too.
+- **A new logo:** a tilted galaxy, drawn to stay clear in the taskbar.
 - **Three reactors** to choose from under Look: Galaxy, Classic and Orbit. The menu takes its shape from the one you pick. They all follow your voice.
 - **Thirteen colours**, each a pair that the whole reactor is drawn in: Ember (the default), Cosmos, Orchid, Copper, Citrus, Moss, Lagoon,
   Arctic, Cobalt, Plum, Mono, and two light ones, Paper and Sand. Or mix your own: pick the main and the second colour. The old names pick the closest new colour.

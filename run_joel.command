@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Double-click to start JOEL on a Mac. This Terminal window shows what he's doing, and a JOEL icon
-# appears in the menu bar (restart, open log, start at login, quit). Choose Quit there or say
+# appears in the menu bar (restart, open log, start at login, quit). Close the HUD or say
 # "Joel, shut down" to stop him. Prefer no Terminal window? Use the JOEL app (make_mac_app.sh).
 cd "$(dirname "$0")" || exit 1
 if [ ! -x venv/bin/python ]; then

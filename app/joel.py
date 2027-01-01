@@ -3,7 +3,7 @@ J.O.E.L. - a voice assistant.
 
 Start it with run_joel.bat (Windows), run_joel.command (Mac - double-click it) or ./run_joel.sh (Linux).
 Say "Joel" followed by what you want, e.g. "Joel, what's the weather like?"
-Say "Joel, shut down" or use his tray icon to quit.
+Say "Joel, shut down" or close the HUD window to quit.
 """
 
 import datetime
@@ -2008,19 +2008,11 @@ def setup_info():
             "system": platform.system()}
 
 
-def watch_supervisor(close_ui, show_ui=None):
-    """The tray/menu-bar icon asks JOEL to quit, restart or open his window by dropping a flag file in data/."""
+def watch_supervisor(close_ui):
+    """The tray/menu-bar icon asks JOEL to quit or restart by dropping a flag file in data/."""
     quit_flag, restart_flag = BASE / "data" / "control_quit", BASE / "data" / "control_restart"
-    show_flag = BASE / "data" / "control_show"
     while True:
         time.sleep(0.5)
-        if show_flag.exists():
-            try:
-                show_flag.unlink()
-                if show_ui:
-                    show_ui()
-            except Exception as _err:
-                errlog.note('joel.watch_supervisor.show', _err)
         for flag, code in ((quit_flag, 0), (restart_flag, RESTART_CODE)):
             if flag.exists():
                 try:
@@ -2131,8 +2123,7 @@ def main():
     hud.on_neural = joel.tell_phone       # the neural graph's look was changed in the HUD
     hud.on_phone = joel.phone_link        # "Show QR" for the phone companion
     features.camera_capture = getattr(hud, "take_photo", None)  # one photo on request (if switched on)
-    threading.Thread(target=watch_supervisor, args=(lambda: hud.close(), getattr(hud, "show", None)),
-                     daemon=True).start()
+    threading.Thread(target=watch_supervisor, args=(lambda: hud.close(),), daemon=True).start()
     threading.Thread(target=joel.run, daemon=True).start()
     threading.Thread(target=joel.phone_autostart, daemon=True).start()
     try:

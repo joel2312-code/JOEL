@@ -87,10 +87,6 @@ SOUND_EFFECTS = True
 # Speak up unprompted about low battery, charger plugged/unplugged, internet loss, heavy CPU, low disk.
 PROACTIVE_ALERTS = True
 
-# True = closing the window leaves JOEL running (and listening) in the tray / menu bar, where you can open or quit him.
-# False = closing the window quits him.
-KEEP_IN_TRAY = True
-
 # Talk over JOEL to interrupt him - he stops and listens. Works best with headphones; with laptop
 # speakers, raise BARGE_IN_SENSITIVITY (e.g. 3.5) if he stops for his own voice, lower it (e.g. 1.8)
 # if he doesn't notice you.

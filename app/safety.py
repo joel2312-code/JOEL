@@ -222,7 +222,7 @@ READS_CONTENT = {  # tools whose results can contain other people's text (and hi
     "read_email", "check_email", "look_at_screen", "search_documents", "read_clipboard", "get_selected_text",
     "web_answer", "read_webpage", "browser_read", "browser_open", "vault_read", "vault_search", "app_look",
     "read_file", "excel_read", "word_read", "news_headlines", "calendar_events", "search_conversations",
-    "notes_read", "messages_read", "daily_briefing", "read_diary", "tell_swarm",
+    "notes_read", "messages_read", "daily_briefing", "read_diary",
 }
 GOES_ONLINE = {"open_website", "search_web", "play_on_youtube", "browser_open", "read_webpage", "web_answer",
                "play_on_spotify"}

@@ -4,9 +4,9 @@
 
 # J.O.E.L.
 
-### A personal voice assistant for your computer — with a glowing Iron-Man-style HUD
+### A personal voice assistant for your computer, with a living galaxy at the centre
 
-Say **"Hey Joel"**, click the arc reactor, or just type. He opens apps and files, controls your windows and volume,
+Say **"Hey Joel"**, click the galaxy, or just type. He opens apps and files, controls your windows and volume,
 reads your email and calendar, sets reminders, looks at your screen, searches the web, and remembers what you tell him.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -15,7 +15,7 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 [![CI](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml/badge.svg)](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-<img src="docs/images/hud.png" alt="The JOEL HUD: a spiral galaxy with the options around it, the chat beside it, and the command bar below" width="860">
+<img src="docs/images/home.jpg" alt="JOEL's home screen: a glowing spiral galaxy with the options around it, the chat beside it and the command bar below" width="860">
 
 </div>
 
@@ -28,14 +28,26 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 
 ## Screenshots
 
-| | |
-|:---:|:---:|
-| <img src="docs/images/api-keys.png" alt="The API keys page, with the AIs that are ready and the ones you can add" width="420"><br>**API keys** — add, remove and switch between every AI | <img src="docs/images/tools.png" alt="The Tools page with twenty tools, ten of which need no AI key" width="420"><br>**Tools** — twenty of them, ten without an AI key |
-| <img src="docs/images/diary.png" alt="The Diary page with the mood check and JOEL's entries" width="420"><br>**Diary** — what JOEL did for you, and a mood check | <img src="docs/images/look.png" alt="The Look page with three reactors and thirteen colours" width="420"><br>**Look** — three reactors and thirteen colours |
+Everything in these pictures is made-up sample data.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/tools.jpg" alt="JOEL's Tools page"><br><b>Tools.</b> Twenty jobs JOEL can do on your laptop.</td>
+    <td width="50%"><img src="docs/images/keys.jpg" alt="JOEL's API keys page"><br><b>API keys.</b> Add, check and switch between every AI.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/today.jpg" alt="JOEL's Today page"><br><b>Today.</b> Your day, to-dos and timers on one page.</td>
+    <td width="50%"><img src="docs/images/look.jpg" alt="JOEL's Look page"><br><b>Look.</b> Three reactors and thirteen colours.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/diary.jpg" alt="JOEL's Diary page"><br><b>Diary.</b> A short entry each evening, and a mood check.</td>
+    <td width="50%"><img src="docs/images/calendar.jpg" alt="JOEL's Calendar page"><br><b>Calendar.</b> All your calendars together.</td>
+  </tr>
+</table>
 
 <div align="center">
-<img src="docs/images/orbit.png" alt="The Orbit reactor in the Lagoon colours" width="860">
-<br>The <b>Orbit</b> reactor in <b>Lagoon</b>. All the pictures show sample data.
+<img src="docs/images/orbit.jpg" alt="The Orbit reactor in the Lagoon colours" width="860">
+<br>The <b>Orbit</b> reactor in <b>Lagoon</b>.
 </div>
 
 ## Features
@@ -43,7 +55,7 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 | Feature | What it does |
 |---|---|
 | 🎙️ **Hands-free** | Wake word ("Hey Joel"), click-to-talk, or typed commands. Interrupt him any time by speaking. |
-| 🧠 **Any AI brain** | 20+ providers plus local models, with automatic key rotation when one hits its limit. |
+| 🧠 **Any AI brain** | 23 choices, from Groq, OpenAI, Claude and Gemini to models on your own computer, with automatic key rotation when one hits its limit. |
 | 🖥️ **Desktop control** | Apps, files, windows, browser tabs, volume, brightness, Wi-Fi/Bluetooth, screenshots, typing. |
 | 📧 **Email & calendar** | Gmail, Outlook, iCloud, Yahoo and more, plus Google, Outlook and Apple calendars: read, search, and send (he **always asks before sending**), daily briefings, event heads-ups. |
 | 🧰 **Laptop tools** | Twenty on one page: catch me up, folder organiser, smart rename, find that file, check-up, workspaces, battery guard and more. Ten need no AI key. |
@@ -62,10 +74,11 @@ The full list of things to say is in the **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Quick start
 
-**Windows, the easiest way:** download
-[`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat) and double-click it. It gets Python
-and everything else for you, and starts JOEL. Run it again any time to update; your settings are kept.
+**Windows, the easiest way:** download `JOEL-Setup.exe` from the [latest release](https://github.com/joel2312-code/JOEL/releases/latest)
+and open it. It's one file with nothing to unzip: it gets Python and everything else for you (no admin rights needed), asks what
+you'd like to call him, and puts an icon on your Desktop. Open a newer one any time to update; your settings are kept.
 (If Windows says "Windows protected your PC", click **More info → Run anyway** — the file isn't code-signed.)
+[`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat) still works too.
 
 **You'll need:** Python 3.10 to 3.14 (3.15 isn't supported yet), a microphone, and an API key for at least one AI provider
 (a free [Groq key](https://console.groq.com/keys) is enough to start).
@@ -182,6 +195,7 @@ JOEL's code is in the [`app/`](app) folder, so the main folder only holds what y
 | `features.py`, `extras.py`, `skills.py` | Reminders, memory, routines, news, documents and other abilities |
 | `desktop.py` | Desktop control (apps, windows, volume, radios…) |
 | `accounts.py`, `connections.py` | Mail and calendars, and the accounts they come from |
+| `keys.py`, `toolbox.py`, `laptop.py`, `diary.py` | The API keys page, the Tools page, laptop features, and the diary |
 | `hud_web.py`, `hud_web/` | Modern web HUD — a local-only server (127.0.0.1) opened in Edge/Chrome app mode |
 | `hud.py` | Classic Tkinter HUD |
 | `wakeword.py`, `speech_detector.py`, `voiceid.py` | Wake word, voice-activity detection, and voice recognition |

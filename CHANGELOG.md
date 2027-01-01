@@ -38,11 +38,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   break with the reactor.
 - **Ideas** above the command bar: three things worth asking right now, like summing up a new email.
 - Type "time in Tokyo", "flip a coin" or "pick pizza or pasta" in the command bar. No AI needed.
+- **A Windows installer, `JOEL-Setup.exe`.** One file, nothing to unzip, no Python needed first. It asks for a name, makes
+  the shortcuts, brings over settings from an older copy, updates an installed JOEL and can remove him again.
 - **Accounts in the app.** Connect any number of Gmail, Outlook, iCloud, Yahoo and other mailboxes, and Google, Outlook,
   Apple, CalDAV and `.ics` calendars. JOEL reads them all together. Outlook uses Microsoft's own sign-in page, which the
   publisher of JOEL switches on once: see `docs/CONNECT_MICROSOFT.md`.
 - **Mail and Calendar panels**, with Summarise and Draft a reply.
-- **Your own name for him.** Change JOEL's name and wake word in Settings, or by asking.
+- **Your own name for him.** Change JOEL's name and wake word in Settings, in the installer, or by asking.
 - **Shortcuts.** Your own one-tap buttons. Give one a name and the sentence JOEL should get.
 - **Text tools.** Paste text, or drop text or a text file on the window, then summarise, explain, fix, reply or translate it.
 - **Instant answers.** Type a sum, a percentage, a unit or "days until 25 December" in the command bar and press Enter.
@@ -229,8 +231,8 @@ First public release.
 - Removed unused imports in `skills.py` and `joel.py`.
 
 [Unreleased]: https://github.com/joel2312-code/JOEL/compare/v3.0.0...HEAD
-[3.0.0]: https://github.com/joel2312-code/JOEL/compare/v2.1.3...v3.0.0
-[2.1.4]: https://github.com/joel2312-code/JOEL/compare/v2.1.3...72561c72
+[3.0.0]: https://github.com/joel2312-code/JOEL/compare/v2.1.4...v3.0.0
+[2.1.4]: https://github.com/joel2312-code/JOEL/compare/v2.1.3...v2.1.4
 [2.1.3]: https://github.com/joel2312-code/JOEL/compare/v2.1.2...v2.1.3
 [2.0.1]: https://github.com/joel2312-code/JOEL/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/joel2312-code/JOEL/compare/v1.0.0...v2.0.0

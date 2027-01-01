@@ -125,7 +125,6 @@ import extras                         # noqa: E402
 import features                       # noqa: E402
 import safety                         # noqa: E402
 import skills                         # noqa: E402
-import swarm_link                     # noqa: E402
 
 from audio import Ears, LevelMeter, Voice, rms, assistant_name, renamed, wake_name, wake_words  # noqa: E402
 from brain import (  # noqa: E402
@@ -2095,7 +2094,6 @@ def main():
         try:
             joel = Joel()
             threading.Thread(target=joel.phone_autostart, daemon=True).start()
-            threading.Thread(target=swarm_link.watch, args=(joel,), daemon=True).start()
             joel.run()
         except KeyboardInterrupt:
             print("\nJOEL stopped.")
@@ -2117,7 +2115,6 @@ def main():
     threading.Thread(target=watch_supervisor, args=(lambda: hud.close(),), daemon=True).start()
     threading.Thread(target=joel.run, daemon=True).start()
     threading.Thread(target=joel.phone_autostart, daemon=True).start()
-    threading.Thread(target=swarm_link.watch, args=(joel,), daemon=True).start()  # only does something if SWARM is linked
     try:
         hud.run()
     except KeyboardInterrupt:

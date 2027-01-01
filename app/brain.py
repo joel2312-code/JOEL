@@ -612,7 +612,6 @@ TOOL_GROUPS = {
                                                        "apple_note", "notes_read"],
     r"watch|whenever|automatically|as they arrive|keep (my|the) .* (tidy|sorted)|rule": [
         "watch_folder", "list_watch_rules", "remove_watch_rule"],
-    r"\bswarm\b": ["tell_swarm"],
     r"apple|reminders? app|text\b|imessage|sms|message": ["apple_reminder", "send_text", "apple_note"],
 }
 

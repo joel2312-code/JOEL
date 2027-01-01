@@ -10,7 +10,7 @@
 1. **Say "Hey Joel"** followed by what you want: *"Hey Joel, what's the weather?"*
    A small check on your computer listens for "Hey Joel" (just "Joel" works too, but "Hey Joel" works best).
    Until it hears his name, nothing you say is sent anywhere.
-2. **Click the arc reactor**, then just speak — no need to say "Joel".
+2. **Click the reactor**, then just speak — no need to say "Joel".
 3. **Type** in the command box at the bottom of the HUD and press Enter.
 
 After he answers, you have a few seconds to reply **without saying "Joel"** (the status under the reactor says "Listening").

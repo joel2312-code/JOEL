@@ -655,7 +655,6 @@ import appcontrol  # noqa: E402
 import browser  # noqa: E402
 import files  # noqa: E402
 import office  # noqa: E402
-import swarm_link  # noqa: E402
 import vault  # noqa: E402
 
 FUNCTIONS.update({
@@ -670,11 +669,8 @@ FUNCTIONS.update({
     "browser_type": browser.browser_type, "browser_back": browser.browser_back, "browser_close": browser.browser_close,
     "app_look": appcontrol.app_look, "app_click": appcontrol.app_click, "app_menu": appcontrol.app_menu,
     "vault_search": vault.vault_search, "vault_read": vault.vault_read, "vault_list": vault.vault_list,
-    "vault_save": vault.vault_save, "tell_swarm": swarm_link.tell_swarm,
+    "vault_save": vault.vault_save,
 })
-TOOLS.append(_tool("tell_swarm", "Give an order to SWARM, the user's separate app with a crew of workers. Only use it when they mention "
-                   "the swarm or one of its workers.",
-                   {"order": {"type": "string", "description": "What to do, in plain words, e.g. 'sort my downloads'."}}, ["order"]))
 
 if SYSTEM == "Darwin":  # Apple's own apps
     TOOLS += [

@@ -9,7 +9,6 @@ window with no tabs or address bar. On a Mac without one of those it opens in yo
 Same interface as hud.HUD: HUD(events, on_close, on_text, on_talk, on_stop), .run(), .close().
 """
 
-import datetime
 import errlog
 import json
 import os
@@ -29,7 +28,6 @@ PAGE = BASE / "hud_web" / "index.html"
 HUD_PORT = 47821  # fixed, so the HUD window's saved layout survives restarts
 PROFILE = BASE / "data" / "hud_browser"  # separate browser profile, so it never touches your normal browser
 SYSTEM = platform.system()
-NOTES_FILE = BASE / "notes.txt"   # the same file "Joel, take a note" writes to
 TITLE = "J.O.E.L."
 FULL_SIZE = (1360, 840)
 MINI_SIZE = (270, 300)
@@ -237,20 +235,6 @@ def qr_svg(text):
             f'<rect width="{size}" height="{size}" fill="#fff"/><path d="{path}" fill="#000"/></svg>')
 
 
-def read_notes(limit=30):
-    """Notes saved with 'Joel, take a note', newest first: [{"i": line number, "when": ..., "text": ...}]."""
-    try:
-        lines = NOTES_FILE.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    notes = []
-    for index, line in enumerate(lines):
-        m = re.match(r"\[(\d{4}-\d\d-\d\d \d\d:\d\d)\]\s*(.*)", line)
-        if line.strip():
-            notes.append({"i": index, "when": m.group(1) if m else "", "text": m.group(2) if m else line.strip()})
-    return notes[::-1][:limit]
-
-
 class HUD:
     def __init__(self, events: queue.Queue, on_close, on_text=None, on_talk=None, on_stop=None):
         self.events = events
@@ -259,7 +243,7 @@ class HUD:
         self.clients = []                 # one queue per open page (normally just one)
         self.clients_lock = threading.Lock()
         self.snapshot = {"log": []}       # latest state, so a reloaded page shows everything again
-        try:  # the HUD's own look (neural panel options, panel sizes), kept here so it survives anything
+        try:  # the HUD's own look (your shortcuts, panel sizes), kept here so it survives anything
             import features
             saved_ui = features.load_setting("hud_ui")
             if isinstance(saved_ui, dict):
@@ -412,8 +396,8 @@ class HUD:
         return image
 
     def _action(self, action, data):
-        if action == "ui_prefs":  # neural panel options and panel sizes, saved with JOEL's settings
-            value = {k: data.get(k) for k in ("neural", "layout") if isinstance(data.get(k), dict)}
+        if action == "ui_prefs":  # your shortcuts and panel sizes, saved with JOEL's settings
+            value = {k: data.get(k) for k in ("shortcuts", "layout") if isinstance(data.get(k), dict)}
             if value and len(json.dumps(value)) < 200_000:
                 import features
                 features.save_setting("hud_ui", value)
@@ -441,22 +425,6 @@ class HUD:
             self._broadcast([["phone", {"url": url, "svg": qr_svg(companion.app_link(url)) if url else None,
                                         "note": companion.note() if url else ""}]])
             return
-        if action == "note" and text:
-            with NOTES_FILE.open("a", encoding="utf-8") as notes:
-                notes.write(f"[{datetime.datetime.now():%Y-%m-%d %H:%M}] {text[:500]}\n")
-            self._notes_changed()
-            return
-        if action == "unnote":
-            try:
-                index = int(data.get("text"))
-                lines = NOTES_FILE.read_text(encoding="utf-8").splitlines()
-                if 0 <= index < len(lines):
-                    del lines[index]
-                    NOTES_FILE.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
-            except (ValueError, OSError):
-                pass
-            self._notes_changed()
-            return
         if action == "do" and getattr(self, "on_action", None):
             name = str(data.get("name", ""))
             if re.fullmatch(r"[a-z_]{2,30}", name):
@@ -480,7 +448,7 @@ class HUD:
     def _snapshot_batch(self):
         s = self.snapshot
         batch = [["reset", None], ["mini", self.mini]]
-        for kind in ("ui_prefs", "theme", "info", "reminders", "news", "stats", "notes", "memory", "habits", "setup"):
+        for kind in ("ui_prefs", "theme", "info", "reminders", "news", "stats", "memory", "habits", "setup", "accounts", "mail", "agenda", "diary", "tasks", "clips", "workspaces", "laptop"):
             if kind in s:
                 batch.append([kind, s[kind]])
         batch += [[kind, text, True] for kind, text in s["log"]]  # True = history, don't animate
@@ -496,7 +464,7 @@ class HUD:
             s["log"] = []
         elif kind == "info" and isinstance(value, dict):
             s.setdefault("info", {}).update(value)
-        elif kind in ("state", "theme", "reminders", "news", "stats", "notes", "memory", "habits", "setup"):
+        elif kind in ("state", "theme", "reminders", "news", "stats", "memory", "habits", "setup", "accounts", "mail", "agenda", "diary", "tasks", "clips", "workspaces", "laptop"):
             s[kind] = value
 
     def _broadcast(self, batch):
@@ -527,15 +495,10 @@ class HUD:
         self._remember("memory", state)
         self._broadcast([["memory", state]])
 
-    def _notes_changed(self):
-        notes = read_notes()
-        self._remember("notes", notes)
-        self._broadcast([["notes", notes]])
-
     def _pump(self):
         """Move JOEL's events to the page ~25 times a second (mic levels merged into one)."""
         next_stats = 0
-        notes_mtime = memory_mtime = None
+        memory_mtime = None
         while not self.closing.is_set():
             batch, level = [], None
             try:
@@ -563,15 +526,6 @@ class HUD:
                          "battery": self.stats.battery, "charging": self.stats.charging}
                 self._remember("stats", stats)
                 batch.append(["stats", stats])
-                try:  # notes added by voice show up in the Notes panel too
-                    mtime = NOTES_FILE.stat().st_mtime if NOTES_FILE.exists() else 0
-                except OSError:
-                    mtime = notes_mtime
-                if mtime != notes_mtime:
-                    notes_mtime = mtime
-                    notes = read_notes()
-                    self._remember("notes", notes)
-                    batch.append(["notes", notes])
                 try:  # memory saved by voice (or suggested) shows up in the Memory panel
                     memory_files = BASE / "data" / "memory.json", BASE / "data" / "memory_suggestions.json"
                     stamp = tuple(f.stat().st_mtime if f.exists() else 0 for f in memory_files)

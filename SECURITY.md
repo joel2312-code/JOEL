@@ -6,8 +6,8 @@ Please **don't open a public issue** for security problems. Instead, use GitHub'
 version or commit you tested. You'll get a reply as soon as the maintainer can manage.
 
 ## How JOEL handles sensitive things
-- **Secrets stay local.** API keys, the Gmail app password and the calendar link live in a local `.env` file
-  that is git-ignored. Memory, history, contacts and voiceprints live in `data/`, also git-ignored.
+- **Secrets stay local.** API keys live in a local `.env` file, and connected accounts in `data/accounts.json` (encrypted
+  for your Windows account; readable only by your user elsewhere). Both are git-ignored and never backed up. Memory, history, contacts and voiceprints live in `data/`, also git-ignored.
 - **The HUD is local-only.** The web HUD's server listens on `127.0.0.1` only, on a random port, and requires a
   secret per-session token for every request — so other websites can't send commands to JOEL.
 - **Email is never sent silently.** JOEL drafts, reads it back, and sends only after you say yes.

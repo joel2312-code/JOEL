@@ -6,6 +6,60 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.0.0] - 2027-01-01
+
+### Redesigned
+- **A galaxy in the middle, with everything in orbit around it.** The seven panels around the screen are gone. The options sit around the
+  galaxy, and the chat is right beside it with its own typing box. An option opens as a full page; the galaxy moves beside
+  it, small and still live, and the options line up along the top. Settings and the other windows are pages too.
+- **Three reactors** to choose from under Look: Galaxy, Classic and Orbit. The menu takes its shape from the one you pick. They all follow your voice.
+- **Thirteen colours**, each a pair that the whole reactor is drawn in: Ember (the default), Cosmos, Orchid, Copper, Citrus, Moss, Lagoon,
+  Arctic, Cobalt, Plum, Mono, and two light ones, Paper and Sand. Or mix your own: pick the main and the second colour. The old names pick the closest new colour.
+- Text grows with the window, so nothing is tiny on a big screen.
+- What you said and JOEL's answer show under the reactor, with Copy.
+
+### Fixed
+- The setup guide opens again when no key is saved yet.
+- `set_api_key` starts again, and it refuses a key that OpenRouter, NVIDIA and others would only have turned down later.
+
+### Added
+- **API keys page** (More › API keys). Add, remove and switch between every AI from the window. Keys are checked first and work
+  without a restart. Nine more AIs: Kimi, Z.ai GLM, Qwen, MiniMax, Cohere, Fireworks, DeepInfra, SambaNova and Hugging Face.
+- **Tools page: twenty things JOEL can do because he lives on your laptop.** Ten use your AI key: Catch me up, Plan my day, Meeting prep,
+  To-dos from my mail, Copy from screen, Find that file, Folder organiser, Smart rename, Work on what I copied and Weekly review. Ten need no key and
+  send nothing: Laptop check-up, Clipboard history, Duplicate finder, Space hunter, Screen time, Workspaces, Battery guard, Keep awake, Power
+  timer and Break reminder. Anything that moves or renames files shows you first and can be undone.
+- **Diary.** Each evening JOEL writes a short entry about what he did for you that day. Edit it, delete it, ask for it
+  ("read me yesterday's diary") or save it all as one file. It works without an AI key too. `DIARY_HOUR` sets the time; 0 turns it off.
+- **Mood check.** Tap a face and add a note if you like, and see the last four weeks. It stays on this computer, isn't
+  sent to the AI with the diary, and JOEL never guesses it.
+- **To do.** A list on the Today page. Add and tick things off there or by voice.
+- **Focus page.** A focus timer, background sound made on your computer (rain, waves, wind, a deep hum), and a one-minute breathing
+  break with the reactor.
+- **Ideas** above the command bar: three things worth asking right now, like summing up a new email.
+- Type "time in Tokyo", "flip a coin" or "pick pizza or pasta" in the command bar. No AI needed.
+- **A Windows installer, `JOEL-Setup.exe`.** One file, nothing to unzip, no Python needed first. It asks for a name, makes
+  the shortcuts, brings over settings from an older copy, updates an installed JOEL and can remove him again.
+- **Accounts in the app.** Connect any number of Gmail, Outlook, iCloud, Yahoo and other mailboxes, and Google, Outlook,
+  Apple, CalDAV and `.ics` calendars. JOEL reads them all together. Outlook uses Microsoft's own sign-in page, which the
+  publisher of JOEL switches on once: see `docs/CONNECT_MICROSOFT.md`.
+- **Mail and Calendar panels**, with Summarise and Draft a reply.
+- **Your own name for him.** Change JOEL's name and wake word in Settings, in the installer, or by asking.
+- **Shortcuts.** Your own one-tap buttons. Give one a name and the sentence JOEL should get.
+- **Text tools.** Paste text, or drop text or a text file on the window, then summarise, explain, fix, reply or translate it.
+- **Instant answers.** Type a sum, a percentage, a unit or "days until 25 December" in the command bar and press Enter.
+  It's worked out on your computer, without the AI.
+- **Quick timers** in Today, **search** in Chat, and a **finder**: start typing to jump to any panel, setting or shortcut.
+- The HUD says so when it loses its connection to JOEL.
+
+### Security
+- Mail passwords and sign-ins moved out of `.env` into `data/accounts.json`. On Windows they're encrypted for your Windows
+  account, and they're never in a backup.
+
+### Removed
+- The Notes panel and its voice commands. Your old notes stay in `data/notes.txt`; the to-do list and the diary take their place.
+- The Neural Activity graph. The line under the reactor says what JOEL is doing instead.
+
 ### Privacy
 - **JOEL listens for his name on your computer.** While he waits for "Hey Joel", a small offline check drops every
   phrase without his name before anything is sent to a speech service. It adds one new part (`sherpa-onnx`), so
@@ -176,7 +230,8 @@ First public release.
 - `companion.py` read a `COMPANION_PORT` setting that didn't exist; it now defaults to port 8765.
 - Removed unused imports in `skills.py` and `joel.py`.
 
-[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v2.1.4...HEAD
+[Unreleased]: https://github.com/joel2312-code/JOEL/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/joel2312-code/JOEL/compare/v2.1.4...v3.0.0
 [2.1.4]: https://github.com/joel2312-code/JOEL/compare/v2.1.3...v2.1.4
 [2.1.3]: https://github.com/joel2312-code/JOEL/compare/v2.1.2...v2.1.3
 [2.0.1]: https://github.com/joel2312-code/JOEL/compare/v2.0.0...v2.0.1

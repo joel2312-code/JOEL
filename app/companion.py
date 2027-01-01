@@ -37,8 +37,9 @@ import features
 
 PAGE_FILE = Path(__file__).resolve().parent / "companion.html"   # the phone page (edit it like any web page)
 ICON_FILE = Path(__file__).resolve().parent.parent / "data" / "joel.png"
-PRESET_COLOURS = {"violet": "#9b8aff", "arc": "#38c6ff", "iron": "#ff5a45", "frost": "#cfe9ff", "matrix": "#2bff88",
-                  "stealth": "#a48bff"}
+PRESET_COLOURS = {"cosmos": "#8ea6ff", "orchid": "#ff3ea5", "ember": "#ff3b30", "copper": "#ff9447", "citrus": "#c4ee37", "moss": "#7ed48a",
+                  "lagoon": "#2fdcc6", "arctic": "#d2ecff", "cobalt": "#6391ff", "plum": "#b698ff", "mono": "#f0f0f2",
+                  "paper": "#d8371b", "sand": "#b3431b"}
 VOICE_TEXT_LIMIT = 1500
 WAIT_SECONDS = 20         # the phone app keeps one request open this long, answered the moment anything changes   # longest reply the phone app can ask to hear in JOEL's voice at once
 # Buttons on the phone that don't go through the AI (all harmless; anything risky still asks on the laptop).
@@ -348,7 +349,7 @@ def _serve(joel, code):
             brain = {k: full.get(k) for k in ("brain", "brains", "brain_id", "brain_pinned")}
         except Exception as error:
             errlog.note("companion.brain", error)
-        theme = str(features.load_setting("theme", getattr(config, "THEME", "violet")))
+        theme = str(features.load_setting("theme", getattr(config, "THEME", "ember")))
         return {"version": getattr(joel, "phone_version", 0), "state": joel.state, "lines": list(joel.recent)[-40:],
                 "reminders": features.upcoming()[:8], "habits": lifestyle.habits_overview(),
                 "focus": lifestyle.focus_status(), "stats": stats_box["data"],

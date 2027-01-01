@@ -448,7 +448,7 @@ def do_not_disturb():
 
 # ====================================================================== CALENDAR (ADD EVENT)
 def add_calendar_event(title, start, end="", location=""):
-    """Opens Outlook with the event filled in; the user clicks Save."""
+    """Opens the user's calendar (Google or Outlook) with the event filled in; they click Save."""
     import features
     try:
         begin = datetime.datetime.fromtimestamp(features.parse_when(start))
@@ -458,6 +458,13 @@ def add_calendar_event(title, start, end="", location=""):
         finish = datetime.datetime.fromtimestamp(features.parse_when(end)) if end else begin + datetime.timedelta(hours=1)
     except ValueError:
         finish = begin + datetime.timedelta(hours=1)
+    import connections
+    kinds = {a["provider"] for a in connections.accounts("calendar")}
+    if "google" in kinds and "outlook" not in kinds:
+        webbrowser.open("https://calendar.google.com/calendar/render?" + urllib.parse.urlencode({
+            "action": "TEMPLATE", "text": title, "dates": f"{begin:%Y%m%dT%H%M%S}/{finish:%Y%m%dT%H%M%S}", "location": location}))
+        return (f"Opened Google Calendar with '{title}' on {begin.strftime('%A %d %B at %I:%M %p').replace(' 0', ' ')} "
+                "filled in - just click Save.")
     query = urllib.parse.urlencode({"subject": title, "startdt": begin.strftime("%Y-%m-%dT%H:%M:%S"),
                                     "enddt": finish.strftime("%Y-%m-%dT%H:%M:%S"), "location": location,
                                     "path": "/calendar/action/compose", "rru": "addevent"})

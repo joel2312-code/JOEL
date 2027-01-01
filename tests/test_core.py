@@ -197,7 +197,8 @@ class SentenceSplitterTests(unittest.TestCase):
 
 class ColourTests(unittest.TestCase):
     def test_colours(self):
-        self.assertEqual(brain.parse_colour("the iron theme"), "iron")
+        self.assertEqual(brain.parse_colour("the ember theme"), "ember")
+        self.assertEqual(brain.parse_colour("the iron theme"), "ember")  # an old name picks the closest new colour
         self.assertEqual(brain.parse_colour("#ABC"), "#aabbcc")
         self.assertEqual(brain.parse_colour("rgb(255, 0, 16)"), "#ff0010")
         self.assertEqual(brain.parse_colour("aqua colour"), "#00ffff")

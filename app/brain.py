@@ -65,6 +65,23 @@ PROVIDERS = {
                    "https://cloud.cerebras.ai"),
     "nvidia":     ("NVIDIA NIM", "https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY", "qwen/qwen4-35b-a3b",
                    "https://build.nvidia.com"),
+    "moonshot":   ("Kimi", "https://api.moonshot.ai/v1", "MOONSHOT_API_KEY", "kimi-k3",
+                   "https://platform.kimi.ai/console/api-keys"),
+    "zai":        ("Z.ai GLM", "https://api.z.ai/api/paas/v4", "ZAI_API_KEY", "glm-5.3",
+                   "https://z.ai/manage-apikey/apikey-list"),
+    "qwen":       ("Alibaba Qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "DASHSCOPE_API_KEY", "qwen4-max",
+                   "https://modelstudio.console.alibabacloud.com/model/settings/api-key"),
+    "minimax":    ("MiniMax", "https://api.minimax.io/v1", "MINIMAX_API_KEY", "MiniMax-M4", "https://platform.minimax.io"),
+    "cohere":     ("Cohere", "https://api.cohere.ai/compatibility/v1", "COHERE_API_KEY", "command-a-plus-05-2026",
+                   "https://dashboard.cohere.com/api-keys"),
+    "fireworks":  ("Fireworks AI", "https://api.fireworks.ai/inference/v1", "FIREWORKS_API_KEY",
+                   "accounts/fireworks/models/kimi-k3", "https://app.fireworks.ai/settings/users/api-keys"),
+    "deepinfra":  ("DeepInfra", "https://api.deepinfra.com/v1/openai", "DEEPINFRA_API_KEY",
+                   "deepseek-ai/DeepSeek-V4-Flash-0731", "https://deepinfra.com/dash/api_keys"),
+    "sambanova":  ("SambaNova", "https://api.sambanova.ai/v1", "SAMBANOVA_API_KEY", "gpt-oss-120b",
+                   "https://cloud.sambanova.ai/apis"),
+    "huggingface": ("Hugging Face", "https://router.huggingface.co/v1", "HF_TOKEN", "openai/gpt-oss-120b",
+                    "https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained"),
     "ollama":     ("Ollama (offline)", "http://localhost:11434/v1", "", "", "https://ollama.com"),
     "lmstudio":   ("LM Studio (offline)", "http://localhost:1234/v1", "", "", "https://lmstudio.ai"),
     "custom":     ("Custom", "", "CUSTOM_API_KEY", "", ""),
@@ -82,6 +99,7 @@ def provider_info(name=None):
     label, url, key_env, default, page = PROVIDERS[name]
     if name == "custom":
         url = str(getattr(config, "CUSTOM_BASE_URL", "")).strip()
+        default = str(getattr(config, "CUSTOM_MODEL", "") or "").strip()
     if name == "ollama":
         default = config.OLLAMA_MODEL
     if name == "anthropic":
@@ -123,7 +141,7 @@ def rotation_providers():
     wanted = getattr(config, "BRAIN_ROTATION", "auto")
     if isinstance(wanted, str):
         # "auto" = the main brain, then every other provider you've saved a key for.
-        wanted = [name for name in PROVIDERS if name not in ("ollama", "custom")] \
+        wanted = [name for name in PROVIDERS if name != "ollama" and (name != "custom" or custom_server())] \
             if wanted.strip().lower() == "auto" else [wanted]
     names = [main]
     for name in wanted:
@@ -134,12 +152,22 @@ def rotation_providers():
     return names
 
 
+def custom_server():
+    """The address of your own server, if you've added one."""
+    return str(getattr(config, "CUSTOM_BASE_URL", "") or "").strip()
+
+
+def can_think():
+    """Is there any AI to use: a saved key, your own server, or an offline one that's running?"""
+    return any(slot["key"] != "none" or slot["provider"] == "custom" or local_running(slot["provider"]) for slot in key_pool())
+
+
 def key_pool():
     """Every (provider, key) pair JOEL can think with, in the order he should try them."""
     pool = []
     for name in rotation_providers():
         keys = provider_keys(name)
-        if not keys and name in ("ollama", "lmstudio", "custom") and name == brain_provider():
+        if not keys and ((name in LOCAL_PROVIDERS and name == brain_provider()) or (name == "custom" and custom_server())):
             keys = ["none"]  # local servers usually don't need a key
         for number, key in enumerate(keys, 1):
             pool.append({"provider": name, "key": key, "number": number, "count": len(keys)})
@@ -298,10 +326,18 @@ class BrainError(Exception):
     """An error JOEL can explain out loud."""
 
 
+def _personality():
+    """PERSONALITY from config.py, with the name the user chose in Settings."""
+    from audio import assistant_name, renamed
+    text = renamed(config.PERSONALITY)
+    name = assistant_name()
+    return text if name.upper() == "JOEL" else f"{text} Your name is {name}."
+
+
 def system_prompt():
     now = datetime.datetime.now()
     return (
-        f"{config.PERSONALITY} You address the user as '{config.USER_TITLE}'. "
+        f"{_personality()} You address the user as '{config.USER_TITLE}'. "
         f"The current date and time is {now.strftime('%A %d %B %Y, %I:%M %p').replace(' 0', ' ')}. "
         f"The user lives in {config.CITY}. You are running on their "
         f"{'Mac (macOS - Command is the shortcut key, apps live in Applications, files in Finder)' if SYSTEM == 'Darwin' else SYSTEM} computer "
@@ -364,7 +400,8 @@ def _facts(sentence):
     return numbers, content
 
 
-THEMES_AVAILABLE = ["violet", "arc", "iron", "frost", "matrix", "stealth"]
+THEMES_AVAILABLE = ["cosmos", "orchid", "ember", "copper", "citrus", "moss", "lagoon", "arctic", "cobalt", "plum", "mono", "paper", "sand"]
+OLD_THEMES = {"iron": "ember", "violet": "plum", "arc": "cobalt", "frost": "arctic", "matrix": "moss", "stealth": "mono"}
 # Any of these (or a #hex code) can be JOEL's colour too: "change your colour to hot pink".
 COLOUR_NAMES = {
     "aliceblue": "#f0f8ff", "amber": "#ffbf00", "antiquewhite": "#faebd7", "aqua": "#00ffff",
@@ -419,6 +456,7 @@ def parse_colour(text):
     t = re.sub(r"[^\w\s#(),]", " ", str(text or "").lower())
     t = re.sub(r"\b(the|a|an|colou?r|theme|please|shade of|one|mode)\b", " ", t)
     t = re.sub(r"\s+", " ", t).strip()
+    t = OLD_THEMES.get(t, t)
     if t in THEMES_AVAILABLE:
         return t
     m = re.fullmatch(r"#?([0-9a-f]{6}|[0-9a-f]{3})", t.replace(" ", ""))
@@ -510,7 +548,6 @@ TOOL_GROUPS = {
         "list_windows", "switch_to_window", "window_action", "browser_tab"],
     r"file|folder|document|essay|pdf|download|photo|picture|video|latest|newest|word|excel|powerpoint": [
         "open_file", "open_folder", "open_latest_file"],
-    r"note": ["save_note", "read_notes", "clear_notes"],
     r"voice|who am i|recogni|who('s| is) (talking|speaking)": ["learn_voice", "forget_voice", "list_voices",
                                                               "who_is_speaking"],
     r"remember|forget|memory|memories|know about me|my (wife|husband|son|daughter|family|mum|mom|dad|sister|"
@@ -548,8 +585,15 @@ TOOL_GROUPS = {
     r"news|headline|happening": ["news_headlines"],
     r"back ?up|restore": ["backup_joel", "restore_joel"],
     r"wrong with you|slow|broken|not working|self.?check|diagnos|problem|bug|error": ["diagnose_myself"],
-    r"theme|colou?r|red|gold|green|white|purple|look": ["change_theme", "hud_mode"],
+    r"theme|your name|call yourself|rename|colou?r|red|gold|green|white|purple|look": ["change_theme", "hud_mode", "rename_assistant"],
     r"mini|small|smaller|bigger|full size|hud": ["hud_mode"],
+    r"awake|sleep|shut ?down|turn off|in (an|\d+|half)": ["keep_awake", "power_timer"],
+    r"battery|charg|plug|break|screen ?time|how long have i|check.?up|slow|workspace|set ?up": [
+        "battery_guard", "break_reminder", "screen_time", "laptop_checkup", "open_workspace"],
+    r"tool|catch me up|missed|plan my|prep|to.?dos? (from|in)|clipboard|copied|organi[sz]e|rename|tidy|duplicate|copies|space|big files|find (that|the|my|a)|"
+    r"weekly|review|copy .*screen|error|slow|wrong with": ["open_tool"],
+    r"to.?do|task|my list|tick off|what should i do": ["add_task", "complete_task", "remove_task", "list_tasks"],
+    r"diary|journal|mood|feel(ing)?|my day|our day": ["write_diary", "read_diary", "log_mood"],
     r"translat|interpret|arabic|hindi|malayalam|french|spanish|urdu|tamil|german|chinese|language": [
         "start_translation"],
     r"file|folder|document|move|rename|copy|trash|delete|bin\b|create|undo|txt|desktop|downloads|read (the|my|this)": [
@@ -582,6 +626,10 @@ def tools_for(text, previous=()):
     return [t for t in skills.TOOLS if t["name"] in names]
 
 
+class TemperatureRefused(Exception):
+    """Some models only run at their own temperature."""
+
+
 class OpenAIStyleBrain:
     """AI brain for any provider with an OpenAI-style chat API: Groq, OpenAI, OpenRouter, Gemini,
     Mistral, DeepSeek, xAI, Together, Cerebras, Ollama or your own server (see PROVIDERS)."""
@@ -590,10 +638,11 @@ class OpenAIStyleBrain:
         self.history = features.recent_conversation()
         self.pool = key_pool()
         if not self.pool:
-            raise BrainError("I don't have any API keys. Run set API key and paste one.")
+            raise BrainError("I don't have any API keys. Add one under More, then API keys.")
         self.cooldowns = _load_key_status()
         self.models = {}       # provider -> model in use
         self.bad_models = {}   # provider -> models that didn't work
+        self.fixed_temperature = set()  # models that refuse to have their temperature set
         self.slot = -1
         main = brain_provider()
         if main in LOCAL_PROVIDERS and not local_running(main):
@@ -621,6 +670,25 @@ class OpenAIStyleBrain:
         if not local_running(slot["provider"]):
             return False  # Ollama / LM Studio isn't installed or running: skip it
         return self.cooldowns.get(_key_id(slot["provider"], slot["key"]), 0) <= time.time()
+
+    def reload_keys(self, fresh=None):
+        """Keys were added, removed or reordered in the HUD: use them straight away, without a restart."""
+        pool = key_pool()
+        if not pool:
+            return
+        if fresh:  # this provider's keys changed: forget what we knew about it
+            _model_cache.pop(fresh, None)
+            self.models.pop(fresh, None)
+            self.bad_models.pop(fresh, None)
+            for slot in pool:
+                if slot["provider"] == fresh:
+                    self.cooldowns.pop(_key_id(fresh, slot["key"]), None)
+            _save_key_status(self.cooldowns)
+        self.pool, self.slot = pool, -1
+        if getattr(self, "pinned", None) not in {s["provider"] for s in pool}:
+            self.pinned = None
+        pinned = [i for i, s in enumerate(pool) if s["provider"] == self.pinned and self._ready(i)]
+        self._use(pinned[0] if pinned else self._first_ready() or 0)
 
     def _first_ready(self):
         return next((i for i in range(len(self.pool)) if self._ready(i)), None)
@@ -675,7 +743,7 @@ class OpenAIStyleBrain:
             self.pool.append({"provider": name, "key": "none", "number": 1, "count": 1})
             slots = [len(self.pool) - 1]
         if not slots:
-            return f"I don't have a {label} key saved. Add one with set API key, then ask me again."
+            return f"I don't have a {label} key saved. Add one under More, then API keys, and ask me again."
         if name in LOCAL_PROVIDERS and not local_running(name):
             _local_checked.pop(name, None)  # check again right now, in case it was just started
             if not local_running(name):
@@ -748,7 +816,7 @@ class OpenAIStyleBrain:
                  if local_running(s["provider"])]
         soonest = (min(waits) if waits else time.time() + 60) - time.time()
         if len(self.pool) == 1:
-            raise BrainError(f"My {self.label} key {limit.reason}. Add another key with set API key, "
+            raise BrainError(f"My {self.label} key {limit.reason}. Add another one under More, then API keys, "
                              "and I'll switch to it automatically next time.")
         raise BrainError(f"All of my API keys have hit their limits. "
                          f"One should be free again in about {_how_long(max(soonest, 1))}.")
@@ -764,6 +832,8 @@ class OpenAIStyleBrain:
         url, model, key = self._endpoint()
         payload = dict(payload, model=model)
         payload.pop("reasoning_effort", None)
+        if model in self.fixed_temperature:
+            payload.pop("temperature", None)
         if key != "local" and self.provider == "groq" and str(model).startswith("openai/gpt-oss"):
             payload["reasoning_effort"] = "low"  # faster replies
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json",
@@ -771,6 +841,16 @@ class OpenAIStyleBrain:
         if key != "local" and self.provider == "anthropic":
             headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
         return urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
+
+    def write(self, instructions, material, limit=900):
+        """One plain piece of writing (the diary, the Tools page): no tools, and nothing added to the conversation."""
+        self._prefer_main()
+        payload = {"max_tokens": limit, "temperature": 0.6, "messages": [{"role": "system", "content": instructions},
+                                                                       {"role": "user", "content": material}]}
+        with urllib.request.urlopen(self._request(payload), timeout=60) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        features.add_tokens((data.get("usage") or {}).get("total_tokens") or (len(instructions) + len(material)) // 4)
+        return data["choices"][0]["message"].get("content") or ""
 
     def _http_error(self, error):
         body = error.read().decode("utf-8", errors="ignore")
@@ -791,6 +871,9 @@ class OpenAIStyleBrain:
             raise KeyLimited("is overloaded", 30)
         if error.code == 400 and ("tool_use_failed" in body or "tool call validation" in lowered):
             raise ToolCallFailed()
+        if error.code == 400 and "temperature" in lowered and self.model not in self.fixed_temperature:
+            self.fixed_temperature.add(self.model)
+            raise TemperatureRefused()
         if error.code == 400 and "thought_signature" in lowered:
             raise SignatureRejected()
         if error.code in (403, 404) or "model_not_found" in body or "decommissioned" in body \
@@ -807,6 +890,8 @@ class OpenAIStyleBrain:
             except urllib.error.HTTPError as error:
                 try:
                     self._http_error(error)
+                except TemperatureRefused:
+                    continue  # the next request leaves it out
                 except KeyLimited as limit:
                     self._switch_key(limit)  # raises BrainError once every key is used up
             except TimeoutError:
@@ -834,7 +919,7 @@ class OpenAIStyleBrain:
                 self._switch_key(KeyLimited("isn't running", 30))
                 return True
             raise BrainError("My offline brain isn't running, and I don't have another brain to switch to. "
-                             "Start Ollama or LM Studio, or add an API key with set API key.")
+                             "Start Ollama or LM Studio, or add an API key under More, then API keys.")
         if time.time() >= getattr(self, "offline_until", 0):
             backup = offline_backup()
             if backup:
@@ -1215,6 +1300,12 @@ class AnthropicBrain:
     def model(self):
         chosen = str(getattr(config, "BRAIN_MODEL", "auto") or "auto").strip()
         return config.MODEL if chosen == "auto" else chosen
+
+    def write(self, instructions, material, limit=900):
+        """One plain piece of writing (the diary, the Tools page): no tools, and nothing added to the conversation."""
+        response = self.client.messages.create(model=self.model, max_tokens=limit, system=instructions,
+                                               messages=[{"role": "user", "content": material}])
+        return " ".join(b.text for b in response.content if b.type == "text")
 
     def ask(self, text, on_sentence=None):
         skills.TURN += 1

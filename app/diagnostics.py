@@ -124,7 +124,7 @@ def checks(joel=None, test_model=True, key_pool=None):
     brain = getattr(joel, "brain", None)
 
     try:
-        pool = key_pool() if key_pool else []
+        pool = [slot for slot in key_pool() if slot["key"] != "none"] if key_pool else []
     except Exception as _err:
         errlog.note('diagnostics.checks', _err)
         pool = []

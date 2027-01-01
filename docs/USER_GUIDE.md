@@ -10,10 +10,10 @@
 1. **Say "Hey Joel"** followed by what you want: *"Hey Joel, what's the weather?"*
    A small check on your computer listens for "Hey Joel" (just "Joel" works too, but "Hey Joel" works best).
    Until it hears his name, nothing you say is sent anywhere.
-2. **Click the arc reactor**, then just speak — no need to say "Joel".
+2. **Click the reactor**, then just speak — no need to say "Joel".
 3. **Type** in the command box at the bottom of the HUD and press Enter.
 
-After he answers, you have a few seconds to reply **without saying "Joel"** (the reactor turns green).
+After he answers, you have a few seconds to reply **without saying "Joel"** (the status under the reactor says "Listening").
 
 **Interrupt him any time** — just start talking and he stops and listens (or press **Esc** / click the reactor).
 
@@ -22,11 +22,64 @@ becomes more patient; if you speak in quick, complete sentences he replies faste
 `data\voice_profile.json` (delete it to start fresh).
 
 ## The HUD at a glance
-- **Neural Activity** (bottom left) lights up the part of JOEL that's working — Weather, Search, Mail, Music and so on.
-- **Notes** (right): click the header to open it, **+** to add a note. Notes you dictate ("Joel, take a note…") appear here too.
-- **Systems**: click **Brain** to switch AI provider (or back to Automatic) and see how fast he answered;
-  **Show QR** lets you control JOEL from your phone on the same Wi-Fi; **Tokens** is today's usage.
-- **Menu** (bottom right): switch his voice, mic and focus mode on or off, change his colour, and find the morning briefing, settings and more.
+- **The galaxy** is the middle of everything: click it to talk. The options sit around it. With the Classic reactor the options are labels beside the dial, and with Orbit they're electrons. Each opens a whole page, and the galaxy moves
+  beside it and keeps working. Click Home or press Esc to go back. Alt+1 to Alt+9 open pages too.
+- **The chat** is beside the galaxy, with the box to type in. In a small window it's under Chat in the menu instead.
+- **Today**: the weather, your day as a bar with what's planned marked on it, your to-do list, a mood check, timers, habits and headlines.
+- **Focus**: a focus timer, background sound, and a one-minute breathing break.
+- **Look**: three reactors (Galaxy, Classic and Orbit) and thirteen colours, two of them light. Or mix your own by picking a main and a second colour. Mix them as you like.
+- **Tools**: twenty jobs for your laptop, see below.
+- **More**: the voice, mic and focus switches, memory, accounts, your phone and settings.
+- **The reactor**: click to talk, right-click for mini mode. Its inner ring follows your microphone.
+- **The command bar**: ask anything, or type the name of a panel or setting and pick it with the arrow keys.
+  Sums, units and dates (`18% of 240`, `5 km in miles`, `days until 25 December`) are answered on the spot, without the AI. So are `time in Tokyo`, and `flip a coin`.
+- **Shortcuts** are your own one-tap buttons. **Text** works on anything you paste, or a text file you drop on the window.
+
+## Tools
+Open **Tools** in the menu, or ask: *"catch me up"*, *"keep the laptop awake for two hours"*, *"shut down in an hour"*, *"open my work workspace"*.
+
+**With your AI key.** Each page says what goes to your AI. Lines with a card number, password or code are left out of your mail and files.
+
+| Tool | What it does |
+|---|---|
+| Catch me up | Unread mail, calendar, reminders and to-dos in a few lines |
+| Plan my day | Fits your to-dos around your calendar, and can remind you at each time |
+| Meeting prep | What the emails say about your next meeting, and what people are waiting for |
+| To-dos from my mail | Finds what people asked you to do, one click to add |
+| Copy from screen | Text, tables or error messages you can't select. You get four seconds to click the window |
+| Find that file | Describe a file. Only your description is sent; the search runs on your laptop |
+| Folder organiser | Suggests folders for a messy Downloads, Desktop or Documents. You approve, and can put it all back |
+| Smart rename | Gives files like `scan0012.pdf` a clear name from what's inside. You approve, and can undo |
+| Work on what I copied | Sum up, simplify, translate or reply to the text on your clipboard |
+| Weekly review | What got done, what's stuck, what's next |
+
+**No key needed.** Nothing leaves your laptop.
+
+| Tool | What it does |
+|---|---|
+| Laptop check-up | Free space, memory, battery health and what starts with Windows. With an AI key you can also describe a problem |
+| Clipboard history | The last 30 texts you copied, kept in memory only, and off until you turn it on |
+| Duplicate finder | Exact copies in your folders. One of each always stays |
+| Space hunter | Your biggest files, and which ones you haven't touched in a year |
+| Screen time | Hours per app. Off until you turn it on; app names only, kept 30 days on your computer |
+| Workspaces | Opens a set of apps, websites and files together |
+| Battery guard | Tells you when to unplug and when to plug in |
+| Keep awake | No sleep for 1 to 8 hours |
+| Power timer | Sleep or shut down later, with a warning a minute before. Save your work first |
+| Break reminder | Counts only while you're at the keyboard |
+
+## Diary and mood
+Each evening at nine JOEL writes a short entry about what he did for you that day. Open **Diary** to read, edit or delete entries, or
+save them all as one file. Say *"write your diary"* or *"read me yesterday's diary"*. Change the hour in Settings, or set it to 0 to turn it off.
+
+With an AI brain, the day's conversation goes to that AI to be summarised, just as it did when you had it. Anything that looks like a
+password or card number is left out. If you use an Obsidian vault, a copy goes there.
+
+Tap a face to save how you feel, and add a note if you like. Moods and mood notes stay in `data\diary.json` on your computer and aren't
+sent to the AI with the diary. If you tell JOEL your mood by voice, those words do go through the AI like anything else you say to him.
+
+## Give him another name
+Open Settings and change **Name**. The wake word follows it unless you choose a different one. Or say *"Joel, I want to call you Nova"*.
 
 ## New things to try
 - *"Find my quote PDF and move it to Documents"* · *"Rename it to Supplier quote"* · *"Undo that"*
@@ -45,10 +98,15 @@ Menu › Behind the scenes › **Approvals history** lists every answer. JOEL ne
 JOEL's icon (Windows: bottom-right tray, Mac: top menu bar) can restart him, open his log, switch
 **Start at login** on or off, and quit. If JOEL crashes he restarts by himself.
 
-## Connect your accounts (once)
-Double-click **scripts/connect_accounts.bat** and follow the steps:
-- **Gmail** — needs a Google *app password* (https://myaccount.google.com/apppasswords, 2-Step Verification on)
-- **Outlook Calendar** — paste your calendar's private ICS link (Outlook › Settings › Calendar › Shared calendars › Publish)
+## Connect your accounts
+Open **Accounts** on the left and pick a service. Each one shows its own short steps.
+- **Gmail, iCloud, Yahoo**: an *app password* you make on their site, not your normal password.
+- **Outlook**: Microsoft's own sign-in page, for mail and calendars together.
+- **Google Calendar**: its *Secret address in iCal format*. Add one for each calendar.
+- **Apple Calendar**: an app-specific password. All your iCloud calendars come along.
+- **Any link** and **CalDAV**: school, sports, Fastmail, Nextcloud and others.
+
+You can add as many as you like. JOEL checks them all when you ask about your mail or your day.
 
 ## Things to try
 | Say | What happens |
@@ -102,8 +160,8 @@ Double-click **scripts/connect_accounts.bat** and follow the steps:
 | "Hey Joel, shut down the laptop" / "restart" / "cancel the shutdown" | Asks first; 1-minute countdown |
 | "Hey Joel, put football on Thursday at 5" | Opens Outlook with the event filled in — click Save |
 | "Hey Joel, save Mum's number 07700 900123" then "WhatsApp Mum I'll be late" | Reads it back, sends when you say yes |
-| "Hey Joel, what's the news?" | Headlines (also scrolling across the top of the HUD) |
-| "Hey Joel, change the theme to iron" (arc, iron, frost, matrix, stealth) | HUD colours |
+| "Hey Joel, what's the news?" | Headlines (also in the Today panel) |
+| "Hey Joel, change the theme to lagoon" (cosmos, orchid, ember, copper, citrus, moss, lagoon, arctic, cobalt, plum, mono, paper, sand) | The whole look: background and both reactor colours |
 | "Hey Joel, mini mode" (or right-click the reactor) | Small always-on-top reactor; right-click again for full size |
 | "Hey Joel, back yourself up" / "restore from backup" | Backups go to Documents › JOEL Backups |
 | "Hey Joel, what's wrong with you?" / "why are you slow?" | He checks his own log and explains |
@@ -133,7 +191,7 @@ Double-click **scripts/connect_accounts.bat** and follow the steps:
 Restart JOEL after changing settings.
 
 ## Several API keys (automatic switching)
-Run `scripts/set_api_key.bat`, pick a provider and choose **A = add another key**. Add as many keys as you like, from any providers.
+Open **More › API keys**, pick an AI and paste a key. You can also run `scripts/set_api_key.bat` and choose **A = add another key**. Add as many keys as you like, from any providers.
 When a key hits its limit (rate limit, daily quota, out of credit, or rejected), JOEL rests it and carries straight on with
 the next one, then goes back to your main brain once its limit resets. Settings are in `config.py`
 (`ROTATE_KEYS`, `BRAIN_ROTATION`, `BACKUP_MODELS`); rested keys are remembered in `data/key_status.json` (no keys stored there).
@@ -152,7 +210,7 @@ the next one, then goes back to your main brain once its limit resets. Settings 
 | Mac: the .command files won't open | Run `bash install_mac_linux.sh` in Terminal once — it makes them double-clickable |
 | He reacts to background talk | Set `FOLLOW_UP_SECONDS = 0` |
 | He stops talking by himself | Raise `BARGE_IN_SENSITIVITY` to 3.5, or use headphones |
-| "... key rejected" | Run `scripts/set_api_key.bat` with a new key |
+| "... key rejected" | Add a new key under More › API keys |
 | "Couldn't find a working model" | Set `BRAIN_MODEL` in config.py to a model name your provider lists |
 | "Free usage limit" | Wait a minute; Groq's free tier has per-minute limits |
 | Anything else | Run `scripts/run_joel_debug.bat` and screenshot the error |

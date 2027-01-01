@@ -45,7 +45,8 @@ class SourceTests(unittest.TestCase):
         import config
 
         providers = {"groq", "openai", "anthropic", "gemini", "openrouter", "mistral",
-                     "deepseek", "xai", "together", "cerebras", "ollama", "custom", "nvidia", "lmstudio"}
+                     "deepseek", "xai", "together", "cerebras", "ollama", "custom", "nvidia", "lmstudio",
+                     "moonshot", "zai", "qwen", "minimax", "cohere", "fireworks", "deepinfra", "sambanova", "huggingface"}
         self.assertIn(config.BRAIN, providers)
         self.assertIsInstance(config.WAKE_WORDS, list)
         self.assertTrue(config.WAKE_WORDS, "WAKE_WORDS must not be empty")

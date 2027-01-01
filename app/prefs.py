@@ -15,6 +15,7 @@ FILE = BASE / "data" / "settings.json"
 _lock = threading.Lock()
 
 FIELDS = [
+    {"key": "ASSISTANT_NAME", "label": "Name", "type": "word"},
     {"key": "WAKE_WORD", "label": "Wake word (you say \u201cHey \u2026\u201d)", "type": "word"},
     {"key": "USER_TITLE", "label": "What JOEL calls you", "type": "text"},
     {"key": "CITY", "label": "Your city (weather)", "type": "text"},
@@ -30,6 +31,8 @@ FIELDS = [
     {"key": "NEWS_TICKER", "label": "News ticker", "type": "bool"},
     {"key": "DESK_CLOCK_MINUTES", "label": "Desk clock when idle (minutes, 0 = off)", "type": "number",
      "min": 0, "max": 120},
+    {"key": "DIARY_HOUR", "label": "Write the diary in the evening at (hour, 0 = off)", "type": "number",
+     "min": 0, "max": 23},
     {"key": "CAMERA_ENABLED", "label": "Camera: one photo only when you ask", "type": "bool"},
     {"key": "QUIET_HOURS", "label": "Quiet hours (from, to; empty = off)", "type": "hours"},
     {"key": "DAILY_TOKEN_BUDGET", "label": "Daily token limit (0 = none)", "type": "number", "min": 0,

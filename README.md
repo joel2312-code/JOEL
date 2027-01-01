@@ -4,9 +4,9 @@
 
 # J.O.E.L.
 
-### A personal voice assistant for your computer — with a glowing Iron-Man-style HUD
+### A personal voice assistant for your computer, with a living galaxy at the centre
 
-Say **"Hey Joel"**, click the arc reactor, or just type. He opens apps and files, controls your windows and volume,
+Say **"Hey Joel"**, click the galaxy, or just type. He opens apps and files, controls your windows and volume,
 reads your email and calendar, sets reminders, looks at your screen, searches the web, and remembers what you tell him.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -15,27 +15,45 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 [![CI](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml/badge.svg)](https://github.com/joel2312-code/JOEL/actions/workflows/ci.yml)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-<img src="docs/images/hud.png" alt="The JOEL HUD: system stats, calendar and timers on the left, the glowing arc reactor in the centre, conversation on the right" width="860">
-<br><br>
-<img src="docs/images/JOEL.gif" alt="JOEL demo: booting up, changing the theme, and opening the news" width="860">
+<img src="docs/images/home.jpg" alt="JOEL's home screen: a glowing spiral galaxy with the options around it, the chat beside it and the command bar below" width="860">
 
 </div>
 
 ---
 
 ## Contents
-[Features](#features) · [Quick start](#quick-start) · [Choose your AI](#choose-your-ai) · [Configuration](#configuration) ·
+[Screenshots](#screenshots) · [Features](#features) · [Quick start](#quick-start) · [Choose your AI](#choose-your-ai) · [Configuration](#configuration) ·
 [Platform support](#platform-support) · [How it works](#how-it-works) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) ·
 [Contributing](#contributing) · [Credits](#credits)
+
+## Screenshots
+
+Everything in these pictures is made-up sample data.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/tools.jpg" alt="JOEL's Tools page"><br><b>Tools.</b> Twenty jobs JOEL can do on your laptop.</td>
+    <td width="50%"><img src="docs/images/keys.jpg" alt="JOEL's API keys page"><br><b>API keys.</b> Add, check and switch between every AI.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/today.jpg" alt="JOEL's Today page"><br><b>Today.</b> Your day, to-dos and timers on one page.</td>
+    <td width="50%"><img src="docs/images/look.jpg" alt="JOEL's Look page"><br><b>Look.</b> Three reactors and thirteen colours.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/diary.jpg" alt="JOEL's Diary page"><br><b>Diary.</b> A short entry each evening, and a mood check.</td>
+    <td width="50%"><img src="docs/images/calendar.jpg" alt="JOEL's Calendar page"><br><b>Calendar.</b> All your calendars together.</td>
+  </tr>
+</table>
 
 ## Features
 
 | Feature | What it does |
 |---|---|
 | 🎙️ **Hands-free** | Wake word ("Hey Joel"), click-to-talk, or typed commands. Interrupt him any time by speaking. |
-| 🧠 **Any AI brain** | 10+ providers plus local models, with automatic key rotation when one hits its limit. |
+| 🧠 **Any AI brain** | 23 choices, from Groq, OpenAI, Claude and Gemini to models on your own computer, with automatic key rotation when one hits its limit. |
 | 🖥️ **Desktop control** | Apps, files, windows, browser tabs, volume, brightness, Wi-Fi/Bluetooth, screenshots, typing. |
-| 📧 **Email & calendar** | Gmail and Outlook Calendar: read, search, and send (he **always asks before sending**), daily briefings, event heads-ups. |
+| 📧 **Email & calendar** | Gmail, Outlook, iCloud, Yahoo and more, plus Google, Outlook and Apple calendars: read, search, and send (he **always asks before sending**), daily briefings, event heads-ups. |
+| 🧰 **Laptop tools** | Twenty on one page: catch me up, folder organiser, smart rename, find that file, check-up, workspaces, battery guard and more. Ten need no AI key. |
 | ⏰ **Time tools** | Reminders, timers, stopwatch, focus sessions, and routines. |
 | 👀 **Screen vision** | "What's on my screen?", "explain this error", "help me with this question". |
 | 🗂️ **Your documents** | Ask questions about your Word, PowerPoint, PDF and text files. |
@@ -45,17 +63,17 @@ reads your email and calendar, sets reminders, looks at your screen, searches th
 | 💭 **Long-term memory** | Remembers what you tell him, recalls it by meaning, and lets you view, edit and delete it in the HUD. |
 | 📓 **Obsidian & Apple apps** | Search, read and add to your Obsidian vault; Apple Notes, Reminders and Messages on a Mac. |
 | 🗣️ **Voice ID** | Learns who's speaking and can ignore unknown voices. |
-| 🌍 **And more** | Live interpreter, news ticker, weather, themes, mini mode, proactive battery/network alerts. |
+| 🌍 **And more** | Live interpreter, headlines, weather, themes, mini mode, proactive battery/network alerts. |
 
 The full list of things to say is in the **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Quick start
 
-**Windows, the easiest way:** download [`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat)
-and double-click it. That's all: it downloads JOEL into `%LOCALAPPDATA%\JOEL`, installs Python 3.12 if you don't have
-it (no admin rights needed), sets everything up and starts JOEL, whose setup guide asks for your API key. JOEL then
-puts shortcuts on your Desktop and in the Start menu. Run it again any time to update JOEL; your settings are kept.
+**Windows, the easiest way:** download `JOEL-Setup.exe` from the [latest release](https://github.com/joel2312-code/JOEL/releases/latest)
+and open it. It's one file with nothing to unzip: it gets Python and everything else for you (no admin rights needed), asks what
+you'd like to call him, and puts an icon on your Desktop. Open a newer one any time to update; your settings are kept.
 (If Windows says "Windows protected your PC", click **More info → Run anyway** — the file isn't code-signed.)
+[`Install JOEL.bat`](https://github.com/joel2312-code/JOEL/raw/main/Install%20JOEL.bat) still works too.
 
 **You'll need:** Python 3.10 to 3.14 (3.15 isn't supported yet), a microphone, and an API key for at least one AI provider
 (a free [Groq key](https://console.groq.com/keys) is enough to start).
@@ -101,7 +119,8 @@ bash run_joel.sh
 
 ## Choose your AI
 
-Set `BRAIN` in [`config.py`](config.py) (or run `scripts/set_api_key.bat` / `python app/set_api_key.py`). Each provider's key lives
+Open **More › API keys** in JOEL's window: paste a key, and he checks it and uses it straight away. You can also set
+`BRAIN` in [`config.py`](config.py) (or run `scripts/set_api_key.bat` / `python app/set_api_key.py`). Each provider's key lives
 in `.env` under its own name, so you can store several and switch by changing one line.
 
 | `BRAIN` | Provider | Notes |
@@ -113,6 +132,8 @@ in `.env` under its own name, so you can store several and switch by changing on
 | `openrouter` | [OpenRouter](https://openrouter.ai/keys) | Hundreds of models, one key. |
 | `mistral`, `deepseek`, `xai`, `together`, `cerebras` | Respective providers | |
 | `nvidia` | [NVIDIA NIM](https://build.nvidia.com) | Free credits; open models such as Qwen and Llama. |
+| `moonshot`, `zai`, `qwen`, `minimax`, `cohere` | Kimi, Z.ai GLM, Alibaba Qwen, MiniMax, Cohere | |
+| `fireworks`, `deepinfra`, `sambanova`, `huggingface` | Services that host many open models | |
 | `ollama` | [Ollama](https://ollama.com) | Fully offline, runs on your computer. |
 | `lmstudio` | [LM Studio](https://lmstudio.ai) | Fully offline. Ollama or LM Studio is also used automatically as a backup when the internet drops. |
 | `custom` | Any OpenAI-compatible server | LM Studio etc. Set `CUSTOM_BASE_URL`. |
@@ -121,8 +142,8 @@ With `ROTATE_KEYS = True`, JOEL rests a key that hits a rate limit or quota and 
 returning to your main brain once its limit resets.
 
 ## Configuration
-- **API keys** — `scripts/set_api_key.bat` (or `python app/set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
-- **Gmail / Outlook Calendar** — `scripts/connect_accounts.bat` (optional).
+- **API keys** — More › API keys, or `scripts/set_api_key.bat` (or `python app/set_api_key.py`). Saved to a local `.env`; see [`.env.example`](.env.example).
+- **Mail and calendars** — **Accounts** in the HUD (optional).
 - **Everything else** — edit [`config.py`](config.py): your name, city, voice, wake words, theme, quiet hours and more.
   Every setting is explained in the file.
 
@@ -168,7 +189,8 @@ JOEL's code is in the [`app/`](app) folder, so the main folder only holds what y
 | `joel.py` | Main program: listening, AI brains, key rotation, conversation loop |
 | `features.py`, `extras.py`, `skills.py` | Reminders, memory, routines, news, documents and other abilities |
 | `desktop.py` | Desktop control (apps, windows, volume, radios…) |
-| `accounts.py` | Gmail and Outlook Calendar |
+| `accounts.py`, `connections.py` | Mail and calendars, and the accounts they come from |
+| `keys.py`, `toolbox.py`, `laptop.py`, `diary.py` | The API keys page, the Tools page, laptop features, and the diary |
 | `hud_web.py`, `hud_web/` | Modern web HUD — a local-only server (127.0.0.1) opened in Edge/Chrome app mode |
 | `hud.py` | Classic Tkinter HUD |
 | `wakeword.py`, `speech_detector.py`, `voiceid.py` | Wake word, voice-activity detection, and voice recognition |
@@ -189,7 +211,7 @@ JOEL's code is in the [`app/`](app) folder, so the main folder only holds what y
 ## Privacy
 
 Everything personal stays on your computer and is excluded from Git:
-- `.env` — your API keys, Gmail app password, and calendar link
+- `.env` — your API keys, and anything set up with the old `connect_accounts` script
 - `data/` — memory, conversation history, contacts, reminders, voiceprints, and caches
 - `joel.log`
 
@@ -231,6 +253,7 @@ python -m unittest discover -s tests -v
 - Voice activity detection: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT), via the helper from
   [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT)
 - Neural voices: [edge-tts](https://github.com/rany2/edge-tts)
+- HUD lettering: [Geist](https://github.com/vercel/geist-font) (SIL Open Font License 1.1)
 - Feature and HUD design ideas for v2: [u/iGpdThis](https://www.reddit.com/user/iGpdThis) on Reddit
 
 ## License

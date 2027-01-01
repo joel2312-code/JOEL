@@ -10,7 +10,6 @@ To add a new skill:
   3. Add it to the FUNCTIONS dictionary at the bottom.
 """
 
-import datetime
 import json
 import platform
 import subprocess
@@ -29,7 +28,6 @@ import accounts
 import extras
 import macos
 
-NOTES_FILE = Path(__file__).resolve().parent.parent / "notes.txt"
 SYSTEM = platform.system()  # "Windows", "Darwin" (Mac) or "Linux"
 
 _speak = print  # replaced by JOEL's real voice at start-up
@@ -169,29 +167,6 @@ def open_app(app_name):
         return f"Could not open {app_name}: {error}"
 
 
-def save_note(text):
-    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    with NOTES_FILE.open("a", encoding="utf-8") as notes:
-        notes.write(f"[{stamp}] {text}\n")
-    return "Note saved."
-
-
-def read_notes():
-    if not NOTES_FILE.exists() or not NOTES_FILE.read_text(encoding="utf-8").strip():
-        return "There are no notes yet."
-    lines = NOTES_FILE.read_text(encoding="utf-8").strip().splitlines()
-    return "Most recent notes:\n" + "\n".join(lines[-10:])
-
-
-def clear_notes():
-    NOTES_FILE.write_text("", encoding="utf-8")
-    return "All notes deleted."
-
-
-VK = {"volume_mute": 0xAD, "volume_down": 0xAE, "volume_up": 0xAF, "next": 0xB0,
-      "previous": 0xB1, "stop": 0xB2, "play_pause": 0xB3}
-
-
 def _press_key(code, times=1):
     """Windows: simulate a media/volume key on the keyboard."""
     import ctypes
@@ -310,6 +285,8 @@ def _tool(name, description, properties=None, required=None):
     }
 
 
+TOOL_IDS = ["catchup", "plan", "meeting", "mailtasks", "screen", "find", "organise", "rename", "copied", "week",
+            "checkup", "clips", "duplicates", "space", "screentime", "workspaces", "battery", "awake", "power", "breaks"]   # the Tools page
 TOOLS = [
     _tool("get_weather", "Get current weather and today's forecast. Use for any weather, "
           "temperature, rain, umbrella or what-to-wear question.",
@@ -419,21 +396,23 @@ TOOLS = [
           "'what was that film you recommended').",
           {"query": {"type": "string", "description": "Words to look for; empty for everything recent."},
            "days": {"type": "number", "description": "How many days back to search (default 30)."}}),
-    _tool("check_email", "Check the user's Gmail inbox: newest emails with sender, subject and a preview.",
+    _tool("check_email", "Check the user's inboxes (every connected account): newest emails with sender, subject and a preview.",
           {"count": {"type": "integer", "description": "How many (default 5, max 10)."},
            "unread_only": {"type": "boolean", "description": "Only unread (default true)."},
            "search": {"type": "string", "description": "Optional Gmail search, e.g. 'from:mum', 'homework', "
-                      "'subject:invoice', 'newer_than:2d'."}}),
+                      "'subject:invoice', 'newer_than:2d'."},
+           "account": {"type": "string", "description": "Only when the user names one mailbox, e.g. 'work' or 'gmail'."}}),
     _tool("read_email", "Read a whole email: by its number from the last check_email list, or the newest "
           "one matching a Gmail search.",
           {"number": {"type": "integer"}, "search": {"type": "string"}}),
-    _tool("send_email", "Send an email from the user's Gmail. FIRST call without confirmed to get a draft, read "
+    _tool("send_email", "Send an email from the user's own mailbox. FIRST call without confirmed to get a draft, read "
           "it back, and only call with confirmed=true after the user clearly says yes.",
           {"to": {"type": "string", "description": "Full email address."}, "subject": {"type": "string"},
-           "body": {"type": "string"}, "confirmed": {"type": "boolean"}}, ["to", "subject", "body"]),
+           "body": {"type": "string"}, "confirmed": {"type": "boolean"},
+           "account": {"type": "string", "description": "Only when the user names one mailbox, e.g. 'work' or 'gmail'."}}, ["to", "subject", "body"]),
     _tool("find_email_address", "Find someone's email address from the user's recent mail.",
           {"name": {"type": "string"}}, ["name"]),
-    _tool("calendar_events", "What's in the user's Outlook calendar: today, tomorrow, a weekday, 'this week' "
+    _tool("calendar_events", "What's in the user's calendars (all of them): today, tomorrow, a weekday, 'this week' "
           "or a YYYY-MM-DD date.", {"when": {"type": "string"}}),
     _tool("play_on_spotify", "Open Spotify searching for a song, artist, album or playlist.",
           {"query": {"type": "string"}}, ["query"]),
@@ -542,7 +521,7 @@ TOOLS = [
           {"kind": {"type": "string", "enum": ["wifi", "bluetooth"]},
            "state": {"type": "string", "enum": ["on", "off"]}}, ["kind", "state"]),
     _tool("do_not_disturb", "Help the user turn on Do Not Disturb / silence notifications."),
-    _tool("add_calendar_event", "Add an event to the user's Outlook calendar (opens it filled in; they click Save).",
+    _tool("add_calendar_event", "Add an event to the user's calendar (opens it filled in; they click Save).",
           {"title": {"type": "string"}, "start": {"type": "string", "description": "e.g. 'thursday 5pm' as "
            "'YYYY-MM-DD HH:MM', or 'tomorrow 9am'"}, "end": {"type": "string"}, "location": {"type": "string"}},
           ["title", "start"]),
@@ -559,18 +538,39 @@ TOOLS = [
           {"confirmed": {"type": "boolean"}}),
     _tool("diagnose_myself", "Check JOEL's own log for problems ('what's wrong with you', 'why are you slow', "
           "'run a self check')."),
-    _tool("change_theme", "Change JOEL's colour: a preset theme (arc, iron, frost, matrix, stealth), any colour "
+    _tool("change_theme", "Change JOEL's colour: a preset theme (cosmos, orchid, ember, copper, citrus, moss, lagoon, arctic, cobalt, plum, mono, paper, sand), any colour "
           "name ('pink', 'neon green', 'gold') or a hex code like '#ff00aa'.",
           {"theme": {"type": "string", "description": "theme name, colour name or #hex"}}, ["theme"]),
+    _tool("keep_awake", "Stop the laptop going to sleep for some hours (0 = back to normal).", {"hours": {"type": "number"}}, ["hours"]),
+    _tool("power_timer", "Put the laptop to sleep or shut it down after some minutes (0 = cancel the timer).", {
+        "minutes": {"type": "number"}, "kind": {"type": "string", "enum": ["sleep", "shutdown"]}}, ["minutes"]),
+    _tool("battery_guard", "Tell the user when the battery is charged enough to unplug and when it's getting low.", {
+        "on": {"type": "boolean"}, "high": {"type": "integer"}, "low": {"type": "integer"}}, ["on"]),
+    _tool("break_reminder", "Remind the user to take a break after this many minutes of using the laptop (0 = off).", {"minutes": {"type": "integer"}}, ["minutes"]),
+    _tool("screen_time", "How long the user has used the laptop today and in which apps."),
+    _tool("laptop_checkup", "Check the laptop: free space, memory, what starts with Windows, battery health."),
+    _tool("open_workspace", "Open one of the user's saved workspaces: a set of apps, websites and files.", {"name": {"type": "string"}}, ["name"]),
+    _tool("open_tool", "Open and start one of the tools on the Tools page: catchup (unread mail, calendar and to-dos in short), plan (plan today), meeting (prepare for "
+          "the next meeting), mailtasks (find to-dos in the mail), screen (copy text from the screen), find (find a file by describing it), organise (sort a folder), "
+          "rename (clear names for vaguely named files), checkup (laptop check-up), copied (sum up the clipboard), week (weekly review), clips (clipboard history), duplicates, space (big files), and settings "
+          "pages for the rest.", {"tool": {"type": "string", "enum": TOOL_IDS}}, ["tool"]),
+    _tool("add_task", "Add one thing to the user's to-do list (no time attached; for a time use a reminder).", {"text": {"type": "string"}}, ["text"]),
+    _tool("complete_task", "Tick something off the to-do list.", {"which": {"type": "string"}}, ["which"]),
+    _tool("remove_task", "Take something off the to-do list without doing it.", {"which": {"type": "string"}}, ["which"]),
+    _tool("list_tasks", "Read the to-do list."),
+    _tool("write_diary", "Write (or rewrite) today's entry in your own diary about what you did for the user today. Read the "
+          "entry out afterwards."),
+    _tool("read_diary", "Read a diary entry: 'today', 'yesterday', a weekday or YYYY-MM-DD.", {"when": {"type": "string"}}),
+    _tool("log_mood", "Save how the user says they feel today. Only use it when they tell you themselves; never guess. Say back what "
+          "the tool returns.", {"mood": {"type": "string", "enum": ["rough", "low", "okay", "good", "great"]},
+                                "note": {"type": "string", "description": "Their own words, if they gave a reason."}}, ["mood"]),
+    _tool("rename_assistant", "Change the assistant's own name and wake word, only when the user clearly asks for it "
+          "('call yourself Nova', 'I want to rename you').", {"name": {"type": "string"}}, ["name"]),
     _tool("hud_mode", "Switch the HUD between mini mode (small, always on top) and full size.",
           {"mode": {"type": "string", "enum": ["mini", "full"]}}, ["mode"]),
     _tool("start_translation", "Start live translation: JOEL translates everything said between English and "
           "another language out loud until told to stop.",
           {"language": {"type": "string", "description": "e.g. Arabic, Hindi, Malayalam, French"}}, ["language"]),
-    _tool("save_note", "Save a note for the user to read later.",
-          {"text": {"type": "string"}}, ["text"]),
-    _tool("read_notes", "Read back the user's saved notes."),
-    _tool("clear_notes", "Delete all saved notes. Only when the user clearly asks."),
     _tool("set_volume", "Set the computer's speaker volume to an exact level.",
           {"level": {"type": "integer", "description": "0 to 100"}}, ["level"]),
     _tool("change_volume", "Turn the volume up or down, or toggle mute.",
@@ -633,7 +633,6 @@ FUNCTIONS = {
     "news_headlines": extras.news_headlines, "backup_joel": extras.backup_joel,
     "restore_joel": extras.restore_joel, "diagnose_myself": extras.diagnose_myself,
     "type_text": features.type_text,
-    "save_note": save_note, "read_notes": read_notes, "clear_notes": clear_notes,
     "set_volume": set_volume, "change_volume": change_volume, "media_control": media_control,
     "lock_computer": lock_computer, "system_status": system_status,
     "open_file": desktop.open_file, "open_folder": desktop.open_folder,

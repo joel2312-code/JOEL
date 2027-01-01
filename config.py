@@ -25,14 +25,15 @@ USER_TITLE = "sir"   # or your name, e.g. "Alex" - he'll use it casually
 # Your city, used for the weather and to give JOEL local context.
 CITY = "London"   # change to your city
 
-# Which AI powers JOEL's brain. Easiest way to change it: double-click scripts/set_api_key.bat (Windows)
-# or scripts/set_api_key.command (Mac).
+# Which AI powers JOEL's brain. Easiest way to change it: More > API keys in JOEL's window, or double-click
+# scripts/set_api_key.bat (Windows) or scripts/set_api_key.command (Mac).
 #   "groq"       = free             (key: https://console.groq.com/keys)
 #   "openai"     = ChatGPT models   (key: https://platform.openai.com/api-keys)
 #   "anthropic"  = Claude           (key: https://console.anthropic.com)
 #   "gemini"     = Google Gemini    (key: https://aistudio.google.com/apikey - has a free tier)
 #   "openrouter" = hundreds of models from every company with one key (https://openrouter.ai/keys)
-#   "mistral", "deepseek", "xai" (Grok), "together", "cerebras"
+#   "mistral", "deepseek", "xai" (Grok), "together", "cerebras", "nvidia", "moonshot" (Kimi), "zai" (GLM), "qwen",
+#   "minimax", "cohere", "fireworks", "deepinfra", "sambanova", "huggingface"
 #   "ollama"     = fully offline, runs on this computer (https://ollama.com)
 #   "custom"     = any other OpenAI-compatible server (LM Studio etc.) - set CUSTOM_BASE_URL below
 # Each provider's key lives in .env under its own name (GROQ_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY...),
@@ -59,6 +60,7 @@ BACKUP_MODELS = {}
 # Only for BRAIN = "custom": the server's address, e.g. "http://localhost:1234/v1" (LM Studio).
 # Put its key (if it needs one) in .env as CUSTOM_API_KEY.
 CUSTOM_BASE_URL = ""
+CUSTOM_MODEL = ""                   # which of its models to use ("" = the first one it lists)
 
 # Older settings, still honoured when BRAIN_MODEL = "auto":
 GROQ_MODEL = "auto"                 # Groq: "auto" = JOEL picks the best model Groq offers you
@@ -161,10 +163,19 @@ PREFERRED_VOICES = ["daniel", "george", "ryan", "en_gb", "en-gb", "british", "uk
 # Speak replies as they're being written (starts talking sooner). False = wait for the full reply.
 STREAM_REPLIES = True
 
-# HUD colour theme: "violet" (default), "arc" (blue), "iron" (red & gold), "frost" (white), "matrix" (green),
-# "stealth" (purple & pink), or any colour. You can also just say "Joel, change the theme to iron",
-# or pick one from the HUD's Menu button.
-THEME = "violet"
+# Theme: ember (default), cosmos, orchid, copper, citrus, moss, lagoon, arctic, cobalt, plum, mono, paper, sand, or any colour. "paper" and "sand" are light.
+# You can also say "Joel, change the theme to lagoon", or pick one under Look.
+THEME = "ember"
+
+# JOEL writes his diary by himself after this hour (24-hour clock). 0 = only when you ask.
+DIARY_HOUR = 21
+
+# What the assistant is called. Change it in the HUD (Settings > Name and wake word) rather than here.
+ASSISTANT_NAME = "JOEL"
+
+# Lets people connect Outlook with Microsoft's own sign-in page. It's JOEL's public app ID, not a secret:
+# make one in about five minutes with docs/CONNECT_MICROSOFT.md. Empty = Outlook calendars by link only.
+MICROSOFT_CLIENT_ID = ""
 
 # Desk clock: after this many idle minutes the HUD turns into a big clock with the weather, your next
 # reminder and habit streaks. Any key, click or "Hey Joel" brings the normal HUD back. 0 = off.

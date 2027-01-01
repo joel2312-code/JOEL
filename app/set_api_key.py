@@ -7,6 +7,7 @@ import ast
 import getpass
 import json
 import re
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -25,14 +26,14 @@ RUN_SCRIPT = {"Windows": "run_joel.bat", "Darwin": "the JOEL app or run_joel.com
 
 
 def load_providers():
-    """Read the PROVIDERS table straight out of joel.py so the two never disagree."""
-    tree = ast.parse((BASE / "app" / "joel.py").read_text(encoding="utf-8"))
+    """Read the PROVIDERS table straight out of brain.py so the two never disagree."""
+    tree = ast.parse((BASE / "app" / "brain.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "PROVIDERS" for t in node.targets):
             providers = ast.literal_eval(node.value)
             break
     else:
-        raise SystemExit("Couldn't find the provider list in joel.py.")
+        raise SystemExit("Couldn't find the provider list in brain.py.")
     if "anthropic" not in providers:  # older joel.py kept Claude separately
         items = list(providers.items())
         items.insert(2, ("anthropic", ("Anthropic Claude", "https://api.anthropic.com/v1", "ANTHROPIC_API_KEY",
@@ -116,21 +117,52 @@ def current_config(name, default=""):
     return match.group(1) if match else default
 
 
-def test_key(name, url, key):
-    """List the models the key can use. Returns a list, or None if the test failed."""
-    headers = {"User-Agent": "JOEL-assistant/1.0"}
+# These show their list of models to anyone, or don't have one, so only a (one word) question proves that a key works.
+ASK_TO_CHECK = {"openrouter", "nvidia", "zai", "qwen", "minimax", "cohere", "deepinfra", "sambanova", "huggingface"}
+
+
+def check_key(name, url, key, model=""):
+    """Try a key. Returns (models, problem, note): problem says why it can't be used, note is worth telling the user."""
+    label = load_providers().get(name, (name,))[0]
+    headers = {"User-Agent": "JOEL-assistant/1.0", "Content-Type": "application/json"}
     if name == "anthropic":
         headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
-    else:
-        headers["Authorization"] = f"Bearer {key or 'none'}"
+    elif key:
+        headers["Authorization"] = f"Bearer {key}"
+    ask = name in ASK_TO_CHECK and bool(model)
+    body = json.dumps({"model": model, "max_tokens": 16, "messages": [{"role": "user", "content": "Say OK"}]}).encode() if ask else None
     try:
-        request = urllib.request.Request(url.rstrip("/") + "/models", headers=headers)
-        with urllib.request.urlopen(request, timeout=15) as response:
-            data = json.loads(response.read().decode("utf-8")).get("data", [])
-        return [m.get("id", "").replace("models/", "", 1) for m in data if m.get("id")]
-    except Exception as error:
-        print(f"  (Couldn't check it: {error})")
-        return None
+        request = urllib.request.Request(url.rstrip("/") + ("/chat/completions" if ask else "/models"), data=body, headers=headers)
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        if ask:
+            return [], "", ""
+        models = data.get("data", []) if isinstance(data, dict) else data
+        return [m.get("id", "").replace("models/", "", 1) for m in models if isinstance(m, dict) and m.get("id")], "", ""
+    except urllib.error.HTTPError as error:
+        text = error.read().decode("utf-8", errors="ignore").lower()
+        if error.code == 401 or (error.code == 403 and "model" not in text) or (error.code == 400 and re.search(r"api.?key", text)):
+            return None, f"{label} didn't accept that key. Check you copied all of it.", ""
+        if error.code == 402 or "insufficient_quota" in text or "credit" in text or "balance" in text:
+            return [], "", "The key works, but that account has no credit left."
+        if error.code == 429:
+            return [], "", "It's at its limit right now, so JOEL will use it once that resets."
+        if ask or (name == "custom" and error.code in (404, 405) and model):
+            return [], "", ""  # the key got through; JOEL looks for another model himself if this one isn't there
+        if name == "custom":
+            return None, "That server answered, but not like an AI server. Check the address, or add a model name.", ""
+        return None, f"{label} had a problem (error {error.code}). Try again in a minute.", ""
+    except (OSError, ValueError):
+        return None, f"Couldn't reach {'that server' if name == 'custom' else label}. Check "\
+            f"{'the address' if name == 'custom' else 'your internet connection'} and try again.", ""
+
+
+def test_key(name, url, key):
+    """The models a key can use (empty if the company doesn't say), or None if the key can't be used."""
+    models, problem, _note = check_key(name, url, key, load_providers().get(name, ("",) * 5)[3])
+    if problem:
+        print(f"  ({problem})")
+    return models
 
 
 def main():
@@ -186,7 +218,7 @@ def main():
                 print("\n  Checking...")
                 models = test_key(name, url, key)
                 if models is not None:
-                    print(f"  Works! This key can use {len(models)} models.")
+                    print(f"  Works! This key can use {len(models)} models." if models else "  Works!")
                     shown = [m for m in models if not any(w in m.lower() for w in
                                                            ("embed", "whisper", "tts", "image", "audio",
                                                             "moderation", "guard"))]

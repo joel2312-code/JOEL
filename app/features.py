@@ -270,9 +270,9 @@ def daily_briefing():
         errlog.note('features.daily_briefing', _err)
         parts.append("Weather unavailable.")
     import accounts
-    if os.environ.get("OUTLOOK_CALENDAR_ICS", "").strip():
+    if accounts.has_calendar():
         parts.append(accounts.calendar_events("today"))
-    if os.environ.get("GMAIL_APP_PASSWORD", "").strip():
+    if accounts.has_mail():
         mail = accounts.check_email(count=10, unread_only=True)
         parts.append("Email: " + (mail.split(":")[0] if mail.startswith("Latest") else mail))
     today = [r for r in upcoming() if datetime.datetime.fromtimestamp(r["due"]).date() == now.date()]

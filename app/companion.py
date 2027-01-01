@@ -328,18 +328,24 @@ def _serve(joel, code):
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if not self._authorised() or path not in ("/api/command", "/api/action", "/api/voice"):
-                return
             try:
-                length = int(self.headers.get("Content-Length", 0))
+                length = max(0, int(self.headers.get("Content-Length", 0)))
             except ValueError:
                 length = 0
             if length > 4000:
                 self._deny(413, "Too long.")
                 return
-            length = max(0, length)
+            try:  # read it all before any refusal: closing early makes Windows drop the answer on its way to the phone
+                self.connection.settimeout(10)
+                raw = self.rfile.read(length)
+                self.connection.settimeout(None)
+            except OSError:
+                self.close_connection = True
+                return
+            if not self._authorised() or path not in ("/api/command", "/api/action", "/api/voice"):
+                return
             try:
-                body = json.loads(self.rfile.read(length) or b"{}")
+                body = json.loads(raw or b"{}")
                 body = body if isinstance(body, dict) else {}
             except ValueError:
                 body = {}

@@ -423,6 +423,20 @@ class CompanionTests(unittest.TestCase):
                                                               method="POST"), timeout=5)
             self.assertEqual(denied.exception.code, 403)
 
+    def test_a_refused_phone_still_gets_its_answer(self):
+        """The refusal has to wait for the whole request, or Windows drops the connection before the phone reads it."""
+        import socket
+        with mock.patch.object(self.companion, "local_ip", return_value="127.0.0.1"), redirect_stdout(io.StringIO()):
+            port = int(self.companion.start(object()).split("/?code=")[0].rsplit(":", 1)[1])
+            with socket.create_connection(("127.0.0.1", port), timeout=5) as phone:
+                phone.sendall(b"POST /api/voice?code=wrong HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n")
+                phone.settimeout(0.3)
+                with self.assertRaises(socket.timeout):  # no answer while the rest is still on its way
+                    phone.recv(200)
+                phone.settimeout(5)
+                phone.sendall(b"{}")
+                self.assertIn(b" 403 ", phone.recv(200))
+
     def test_phone_app_hears_changes_at_once(self):
         import json
         import threading

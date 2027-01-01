@@ -21,6 +21,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - The setup guide opens again when no key is saved yet.
+- The phone app always gets its answer when its key is refused, instead of a dropped connection on Windows.
 - `set_api_key` starts again, and it refuses a key that OpenRouter, NVIDIA and others would only have turned down later.
 
 ### Added

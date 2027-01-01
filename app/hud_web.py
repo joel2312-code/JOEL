@@ -235,6 +235,17 @@ def qr_svg(text):
             f'<rect width="{size}" height="{size}" fill="#fff"/><path d="{path}" fill="#000"/></svg>')
 
 
+def stays_in_tray():
+    """Closing the window leaves JOEL running, if there's an icon to open or quit him from."""
+    try:
+        import config
+        wanted = getattr(config, "KEEP_IN_TRAY", True)
+    except Exception as error:
+        errlog.note("hud_web.stays_in_tray", error)
+        wanted = True
+    return bool(wanted) and os.environ.get("JOEL_TRAY") == "1"
+
+
 def load_widget():
     """The saved widget: {"size": one of WIDGET_SIZES, "rect": [x, y, w, h] or None}."""
     try:
@@ -266,6 +277,7 @@ class HUD:
         except Exception as error:
             print(f"[hud] couldn't load HUD layout: {error}")
         self.closing = threading.Event()
+        self.show_asked = threading.Event()  # open the window again (tray icon or shortcut)
         self.last_client_seen = 0.0
         self.mini = False
         self.widget = load_widget()       # the widget's size and place
@@ -530,6 +542,7 @@ class HUD:
                 while True:
                     kind, value = self.events.get_nowait()
                     if kind == "quit":
+                        print("[hud] JOEL was asked to shut down.")
                         self.close()
                         return
                     if kind == "level":
@@ -661,8 +674,39 @@ class HUD:
                 errlog.note('hud_web.HUD._brand_when_open', _err)
                 return
 
+    def show(self):
+        """Open the window if it's closed, or bring it to the front."""
+        with self.clients_lock:
+            is_open = bool(self.clients)
+        if not is_open:
+            self.show_asked.set()
+        elif SYSTEM == "Windows":
+            import ctypes
+            hwnd = self._find_window()
+            if hwnd:
+                if ctypes.windll.user32.IsIconic(hwnd):
+                    ctypes.windll.user32.ShowWindow(hwnd, 9)
+                ctypes.windll.user32.SetForegroundWindow(hwnd)
+        elif SYSTEM == "Darwin" and self.process is not None and self.process.poll() is None:
+            import macos
+            macos._system_events("set frontmost of (first application process whose unix id is "
+                                 f"{self.process.pid}) to true")
+
+    def _wait_in_tray(self):
+        """The window is closed but JOEL carries on, until he's asked to open it again (True) or to quit (False)."""
+        print("[hud] JOEL is still running. Open him again, or quit him, from his tray / menu-bar icon.")
+        self.mini = False  # the next window opens full size
+        try:
+            (BASE / "data" / "tray_note").write_text("1")  # supervisor.py tells the user
+        except OSError as _err:
+            errlog.note('hud_web.HUD._wait_in_tray', _err)
+        while not self.closing.is_set():
+            if self.show_asked.wait(0.5):
+                return not self.closing.is_set()
+        return False
+
     def run(self):
-        """Open the window and block until it's closed (like tkinter's mainloop)."""
+        """Open the window and block until JOEL should quit (like tkinter's mainloop)."""
         threading.Thread(target=self._pump, daemon=True).start()
         self._launch()
         started = time.time()
@@ -673,12 +717,21 @@ class HUD:
             process = self.process  # close() may clear it from another thread
             browser_gone = process is None or process.poll() is not None
             if connected:
+                self.show_asked.clear()
                 continue
             idle = time.time() - max(self.last_client_seen, started)
             # The window was closed: the page disconnected (allow a few seconds for a reload),
             # or the browser exited before the page ever connected.
-            if (self.last_client_seen and idle > 4) or (browser_gone and idle > 20):
+            if not ((self.last_client_seen and idle > 4) or (browser_gone and idle > 20)):
+                continue
+            print("[hud] The window was closed." if self.last_client_seen else
+                  "[hud] The window didn't open: its browser exited first.")
+            if not stays_in_tray() or not self._wait_in_tray():
                 break
+            print("[hud] Opening the window again.")
+            self.show_asked.clear()
+            self._launch()
+            self.last_client_seen, started = 0.0, time.time()
         if not self.closing.is_set():
             self.closing.set()
             if self.on_close:

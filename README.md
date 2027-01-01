@@ -90,7 +90,7 @@ cd JOEL
 ```
 
 **Windows** — double-click `Install JOEL.bat` in the JOEL folder. It installs Python if needed, creates a virtual
-environment, installs everything and starts JOEL. After that, start him from the Desktop/Start-menu shortcut or `run_joel.bat`. A JOEL icon appears in the system tray (Restart, Open log,
+environment, installs everything and starts JOEL. After that, start him from the Desktop/Start-menu shortcut or `run_joel.bat`. A JOEL icon appears in the system tray (Open, Restart, Open log,
 Start at login, Quit); if he ever crashes he restarts by himself. No key yet? The HUD opens a 7-step setup guide.
 
 For web tasks in his own browser, double-click `scripts/install_browser.bat` (or `scripts/install_browser.command` on a Mac) once.

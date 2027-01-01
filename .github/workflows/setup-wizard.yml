@@ -1,0 +1,87 @@
+name: Setup wizard
+
+# Builds JOEL-Setup.exe and tries it on a clean Windows PC. Run it by hand from the Actions tab to add the wizard
+# to the latest release; publishing a release does the same by itself.
+on:
+  pull_request:
+    paths: ["installer/**", "requirements.txt", ".github/workflows/setup-wizard.yml"]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and try the wizard
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv
+      - name: Build
+        run: |
+          python installer/build.py
+          Move-Item "installer/output/JOEL Setup.exe" JOEL-Setup.exe
+          Get-Item JOEL-Setup.exe | Format-List Name, Length
+      - name: Install
+        run: |
+          $p = Start-Process .\JOEL-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /LOG=install.log" -Wait -PassThru
+          $joel = "$env:LOCALAPPDATA\JOEL"
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$joel\setup.log")) { Get-Content install.log | Select-String -NotMatch "Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file|Creating directory" | Select-Object -Last 120; throw "Setup ended with $($p.ExitCode)" }
+          Get-Content "$joel\setup.log"
+          if (-not (Select-String -Quiet "All parts load" "$joel\setup.log")) { throw "Some parts of JOEL didn't load" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\JOEL.lnk")) { throw "No Start menu shortcut" }
+      - name: Start JOEL
+        run: |
+          $joel = "$env:LOCALAPPDATA\JOEL"
+          Start-Process "$joel\venv\Scripts\pythonw.exe" "`"$joel\supervisor.py`"" -WorkingDirectory $joel
+          Start-Sleep 40
+          $running = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object CommandLine -match "JOEL"
+          $running | Format-List CommandLine
+          Get-ChildItem $joel -Filter *.log -Recurse -Depth 1 | ForEach-Object { "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
+          if (-not ($running | Where-Object CommandLine -match "joel\.py")) { throw "JOEL didn't stay open" }
+      - name: Update over it, while he is open
+        run: |
+          $joel = "$env:LOCALAPPDATA\JOEL"
+          Set-Content "$joel\data\keep-me.txt" "yours"
+          $p = Start-Process .\JOEL-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /LOG=update.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content update.log -Tail 60; throw "The update ended with $($p.ExitCode)" }
+          if (-not (Test-Path "$joel\data\keep-me.txt")) { throw "The update lost saved data" }
+          if (-not (Select-String -Quiet "All parts load" "$joel\setup.log")) { throw "Some parts of JOEL didn't load" }
+      - name: Uninstall
+        run: |
+          $joel = "$env:LOCALAPPDATA\JOEL"
+          Start-Process "$joel\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 5
+          if (Test-Path "$joel\app") { throw "JOEL's code is still there" }
+          if (-not (Test-Path "$joel\data\keep-me.txt")) { throw "Uninstalling deleted saved data without asking" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JOEL-Setup
+          path: JOEL-Setup.exe
+          compression-level: 0
+
+  release:
+    name: Add it to the release
+    needs: build
+    if: github.event_name != 'pull_request' && github.repository == 'joel2312-code/JOEL'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: JOEL-Setup
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          gh release upload "$tag" JOEL-Setup.exe --clobber

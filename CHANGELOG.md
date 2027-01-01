@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Restart works again. After saving the first key, or choosing Restart JOEL in the tray menu, JOEL could close and not come back.
+
 ## [3.0.0] - 2027-01-01
 
 ### Redesigned

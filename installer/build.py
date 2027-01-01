@@ -89,7 +89,7 @@ def copy_python(cache, source, target):
         return unused(folder, names) | ({"include", "libs", "Scripts"} if Path(folder) == root else set())
 
     shutil.copytree(root, target / "python", ignore=skip)
-    for needed in ("python.exe", "Lib/venv/scripts/nt/venvlauncher.exe"):
+    for needed in ("python.exe", "Lib/venv/scripts/nt/python.exe"):
         if not (target / "python" / needed).exists():
             sys.exit(f"Python's {needed} is missing from the files to pack.")
     packages = target / "venv" / "Lib" / "site-packages"

@@ -32,8 +32,8 @@ jobs:
         run: |
           $p = Start-Process .\JOEL-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /LOG=install.log" -Wait -PassThru
           $joel = "$env:LOCALAPPDATA\JOEL"
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$joel\setup.log")) { Get-Content install.log | Select-String -NotMatch "Dest filename|Time stamp|Installing the file|Successfully installed|-- File entry|Dest file|Creating directory" | Select-Object -Last 120; throw "Setup ended with $($p.ExitCode)" }
           Get-Content "$joel\setup.log"
-          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 60; throw "Setup ended with $($p.ExitCode)" }
           if (-not (Select-String -Quiet "All parts load" "$joel\setup.log")) { throw "Some parts of JOEL didn't load" }
           if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\JOEL.lnk")) { throw "No Start menu shortcut" }
       - name: Start JOEL

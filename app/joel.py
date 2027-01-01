@@ -1190,9 +1190,7 @@ class Joel:
         if getattr(self, "setup_mode", False):
             self.emit("key_result", {"id": name, "said": f"{said} Restarting JOEL."})
             time.sleep(1.5)
-            if getattr(self, "hud_close", None):
-                self.hud_close()
-            restart_joel()
+            restart_joel(getattr(self, "hud_close", None))
             return
         if hasattr(self.brain, "reload_keys"):
             self.brain.reload_keys(None if what == "main" else name)
@@ -1489,9 +1487,7 @@ class Joel:
             startup.enable()
         self.emit("setup_result", {"ok": True})
         time.sleep(1.5)
-        if getattr(self, "hud_close", None):
-            self.hud_close()  # the restarted JOEL opens a fresh HUD window
-        restart_joel()
+        restart_joel(getattr(self, "hud_close", None))  # the restarted JOEL opens a fresh HUD window
 
     def phone_link(self):
         """Start the phone companion (if it's off) and return its address for the HUD's QR code."""
@@ -2024,6 +2020,7 @@ def watch_supervisor(close_ui):
                 except OSError:
                     pass
                 print("[supervisor] " + ("quit" if code == 0 else "restart") + " requested")
+                leaving["code"] = code
                 try:
                     close_ui()
                 except Exception as _err:
@@ -2032,9 +2029,23 @@ def watch_supervisor(close_ui):
                 os._exit(code)
 
 
-def restart_joel():
+leaving = {"code": 0}  # what JOEL exits with. Closing his window also ends main(), which may get to the exit first.
+
+
+def leave():
+    """The window has closed: exit with the code that was asked for, so a restart isn't taken for a quit."""
+    sys.stdout.flush()
+    if leaving["code"] == RESTART_CODE and not SUPERVISED:
+        time.sleep(120)  # restart_joel is showing its message, and exits after it
+    os._exit(leaving["code"])  # make sure no background thread keeps JOEL alive after the HUD closes
+
+
+def restart_joel(close_ui=None):
     """Restart (e.g. after first-run setup). Under the supervisor that's instant; otherwise ask the user."""
+    leaving["code"] = RESTART_CODE  # before the window closes
     try:
+        if close_ui:
+            close_ui()
         sys.stdout.flush()
     except Exception as _err:
         errlog.note('joel.restart_joel', _err)
@@ -2120,8 +2131,7 @@ def main():
     except KeyboardInterrupt:
         pass
     print("JOEL stopped.")
-    sys.stdout.flush()
-    os._exit(0)  # make sure no background thread keeps JOEL alive after the HUD closes
+    leave()
 
 
 if __name__ == "__main__":

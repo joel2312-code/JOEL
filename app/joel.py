@@ -448,6 +448,7 @@ class Joel:
         self.last_info = {}             # latest HUD info (weather, city...) for the phone companion
         self.companion_url = None
         self.phone_notes = deque(maxlen=5)          # recent system messages ("Switched to Gemini") for the phone app
+        self.phone_tools = deque(maxlen=30)         # (when, tool) JOEL used lately, for the phone's neural graph
         self.phone_version = 0                      # goes up whenever something the phone app shows changes,
         self.phone_changed = threading.Condition()  # so the app hears about it at once (companion.py)
         self.translation = None
@@ -479,12 +480,18 @@ class Joel:
             self.last_info.update(value)
         if kind == "sys":
             self.phone_notes.append((time.time(), str(value)))
-        if kind in ("state", "you", "joel", "info", "sys"):
-            with self.phone_changed:
-                self.phone_version += 1
-                self.phone_changed.notify_all()
+        if kind == "tool":
+            self.phone_tools.append((time.time(), str(value)[:60]))
+        if kind in ("state", "you", "joel", "info", "sys", "tool", "neural"):
+            self.tell_phone()
         if self.ui is not None:
             self.ui.put((kind, value))
+
+    def tell_phone(self):
+        """Something the phone app shows has changed: answer the request it keeps open (companion.py)."""
+        with self.phone_changed:
+            self.phone_version += 1
+            self.phone_changed.notify_all()
 
     def _remember_spoken(self, text):
         if text:
@@ -2102,6 +2109,7 @@ def main():
     hud.on_brain = joel.switch_after_test  # the Brain menu in the Systems panel (tests before switching)
     hud.on_action = joel.hud_action        # Settings, Diagnostics, Memory, model tests, toggles...
     hud.on_new_chat = joel.new_conversation
+    hud.on_neural = joel.tell_phone       # the neural graph's look was changed in the HUD
     hud.on_phone = joel.phone_link        # "Show QR" for the phone companion
     features.camera_capture = getattr(hud, "take_photo", None)  # one photo on request (if switched on)
     threading.Thread(target=watch_supervisor, args=(lambda: hud.close(),), daemon=True).start()

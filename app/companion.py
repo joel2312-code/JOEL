@@ -21,6 +21,7 @@ starts on its own.
 """
 
 import json
+import re
 import secrets
 import socket
 import ipaddress
@@ -43,7 +44,8 @@ PRESET_COLOURS = {"cosmos": "#8ea6ff", "orchid": "#ff3ea5", "ember": "#ff3b30", 
 VOICE_TEXT_LIMIT = 1500
 WAIT_SECONDS = 20         # the phone app keeps one request open this long, answered the moment anything changes   # longest reply the phone app can ask to hear in JOEL's voice at once
 # Buttons on the phone that don't go through the AI (all harmless; anything risky still asks on the laptop).
-ACTIONS = {"talk", "stop", "mini", "desk", "focus", "mic", "voice", "camera", "habit_check", "cancel_reminder", "brain"}
+ACTIONS = {"talk", "stop", "mini", "desk", "focus", "mic", "voice", "camera", "habit_check", "cancel_reminder", "brain",
+           "neural"}
 
 
 def local_ip():
@@ -154,6 +156,52 @@ def start(joel, stay_on=False):
     if _running["note"]:
         print(f"[companion] {_running['note']}")
     return _running["url"]
+
+
+def clean_neural(value):
+    """The neural graph's look from the phone, with only the settings the HUD knows, in the ranges its sliders have."""
+    if not isinstance(value, dict):
+        return None
+
+    def number(name, low, high):
+        v = value.get(name, 1)
+        return min(high, max(low, float(v))) if isinstance(v, (int, float)) and v == v else 1
+
+    def names(items):
+        return [str(n)[:10] for n in items if isinstance(n, str)][:40] if isinstance(items, list) else []
+
+    look = {"layout": value.get("layout") if value.get("layout") in ("ring", "orbit", "web", "stars") else "ring",
+            "colours": "spectrum" if value.get("colours") == "spectrum" else "accent",
+            "ambient": number("ambient", 0, 3), "speed": number("speed", 0.3, 3), "size": number("size", 0.6, 2),
+            "hidden": names(value.get("hidden")), "custom": [], "pos": {}}
+    for name, normal in (("labels", True), ("links", True), ("dust", True), ("trails", False), ("cascade", False)):
+        look[name] = bool(value.get(name, normal))
+    custom = value.get("custom")
+    for node in (custom if isinstance(custom, list) else [])[:12]:
+        name = re.sub(r"[^A-Z0-9 _-]", "", str(node.get("name", "")).upper())[:10].strip() if isinstance(node, dict) else ""
+        words = str(node.get("words", ""))[:80].strip() if name else ""
+        if name and words:
+            look["custom"].append({"name": name, "words": words})
+    places = value.get("pos")
+    for name, place in list(places.items() if isinstance(places, dict) else [])[:40]:
+        if isinstance(place, list) and len(place) == 2 and all(isinstance(v, (int, float)) and abs(v) <= 2 for v in place):
+            look["pos"][str(name)[:10]] = [round(v, 3) for v in place]
+    return look
+
+
+def neural_look():
+    saved = features.load_setting("hud_ui")
+    return saved.get("neural") if isinstance(saved, dict) else None
+
+
+def save_neural(joel, value):
+    """The phone changed the graph's look: keep it with the HUD's settings and show it in the HUD straight away."""
+    look = clean_neural(value)
+    if look is None:
+        return
+    saved = features.load_setting("hud_ui")
+    features.save_setting("hud_ui", {**(saved if isinstance(saved, dict) else {}), "neural": look})
+    joel.emit("neural", look)
 
 
 def app_link(url):
@@ -358,6 +406,8 @@ def _serve(joel, code):
                          "voice": not getattr(getattr(joel, "voice", None), "muted", False),
                          "camera": bool(getattr(config, "CAMERA_ENABLED", False))},
                 "accent": PRESET_COLOURS.get(theme, theme), "brain": brain,
+                "tools": [[round(t, 1), name] for t, name in list(getattr(joel, "phone_tools", []))],
+                "neural": neural_look(),
                 "notes": [[round(t, 1), text] for t, text in list(getattr(joel, "phone_notes", []))[-5:]]}
 
     def action(name, value):
@@ -378,6 +428,8 @@ def _serve(joel, code):
                 joel.hud_action(name, {"text": value})
             elif name == "habit_check":
                 joel.hud_action("habit_check", {"text": str(value or "")[:80]})
+            elif name == "neural":
+                save_neural(joel, value)
             elif name == "brain":  # only a provider JOEL already has a key for; tested before switching
                 wanted = str(value or "")
                 allowed = {b.get("id") for b in (joel.brain_info().get("brains") or [])} | {"auto"}

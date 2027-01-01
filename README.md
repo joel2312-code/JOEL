@@ -45,6 +45,11 @@ Everything in these pictures is made-up sample data.
   </tr>
 </table>
 
+<div align="center">
+<img src="docs/images/orbit.jpg" alt="The Orbit reactor in the Lagoon colours" width="860">
+<br>The <b>Orbit</b> reactor in <b>Lagoon</b>.
+</div>
+
 ## Features
 
 | Feature | What it does |

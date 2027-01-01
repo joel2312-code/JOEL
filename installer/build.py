@@ -80,9 +80,18 @@ def copy_app(source, target):
 
 
 def copy_python(cache, source, target):
-    shutil.copytree(fetch("python", PYTHON, cache) / "python", target / "python",
-                    ignore=shutil.ignore_patterns("include", "libs", "Scripts", "site-packages", "nmake", "tix*", "*.lib", "test", "tests", "idlelib", "turtledemo",
-                                                  "lib2to3", "__pycache__"))
+    root = fetch("python", PYTHON, cache) / "python"
+    unused = shutil.ignore_patterns("site-packages", "nmake", "tix*", "*.lib", "test", "tests", "idlelib", "turtledemo",
+                                    "lib2to3", "__pycache__")
+
+    def skip(folder, names):
+        # Only the top-level Scripts: Windows ignores case, and Lib/venv/scripts holds what makes JOEL's venv.
+        return unused(folder, names) | ({"include", "libs", "Scripts"} if Path(folder) == root else set())
+
+    shutil.copytree(root, target / "python", ignore=skip)
+    for needed in ("python.exe", "Lib/venv/scripts/nt/venvlauncher.exe"):
+        if not (target / "python" / needed).exists():
+            sys.exit(f"Python's {needed} is missing from the files to pack.")
     packages = target / "venv" / "Lib" / "site-packages"
 
     def install(folder, *what):
